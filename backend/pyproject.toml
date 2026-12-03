@@ -8,6 +8,9 @@ dependencies = [
     # The substrate pin. Bump it together with the tag in [tool.uv.sources]
     # and sane_core_version in [tool.sane]; sane-cli never bumps it.
     "sane-core==1.1.0a1",
+    # Sane's maps plugin, from the same release tag as sane-core. Pinned again
+    # in [tool.sane.plugins]: the plugin host loads only pinned plugins.
+    "sane-plugin-maps==0.1.0",
     "fastapi>=0.121",
     "uvicorn[standard]>=0.30",
     "sqlalchemy[asyncio]>=2.0.30",
@@ -17,6 +20,9 @@ dependencies = [
     "httpx>=0.27",
     "shapely>=2.0",
     "python-multipart>=0.0.9",
+    # Sane's costs plugin, from the same release tag as sane-core. Pinned again
+    # in [tool.sane.plugins]: the plugin host loads only pinned plugins.
+    "sane-plugin-costs==0.1.0",
 ]
 
 [dependency-groups]
@@ -38,7 +44,9 @@ required-version = "==0.11.32"
 # delete the deploy key on sane, the SANE_DEPLOY_KEY secret on bugout, and that
 # step; this source line keeps working as is.
 [tool.uv.sources]
+sane-plugin-costs = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a1", subdirectory = "plugins/costs" }
 sane-core = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a1", subdirectory = "core/backend" }
+sane-plugin-maps = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a1", subdirectory = "plugins/maps" }
 
 [build-system]
 requires = ["hatchling"]
@@ -68,3 +76,63 @@ sane_core_version = "1.1.0a1"
 app_prefix = "bugout"
 # The hostname this app serves (Sane App Dev Standard, section 1).
 production_hostname = "bugout.report"
+
+# Plugins this app turns on (Sane's plugin host loads only what is pinned here,
+# at exactly this version). Bump together with the dependency above.
+[tool.sane.plugins]
+"sane-plugin-costs" = "0.1.0"
+"sane-plugin-maps" = "0.1.0"
+
+# Bugout's running costs, served by the costs plugin at GET /api/v1/plugins/costs
+# to a service key with costs.read (docs/Costs.md). Read once at startup.
+# Sane watches no bills: these are only what is written here. An amount of 0
+# with "Amount not filled in yet" is a blank waiting for the invoice, not a
+# free service; the plugin has no way to say "unknown" (docs/Costs.md).
+
+[[tool.sane.costs.fixed]]
+name = "Hosting"
+provider = "DigitalOcean"
+amount = 0
+currency = "USD"
+period = "monthly"
+note = "Amount not filled in yet. Bugout's share of the shared droplet that hosts bugout.report and demo.bugout.report, split evenly across the apps on it."
+
+[[tool.sane.costs.fixed]]
+name = "Domain bugout.report"
+provider = "Domain registrar"
+amount = 0
+currency = "USD"
+period = "yearly"
+note = "Amount not filled in yet. The site's address; the annual fee (registrar not recorded)."
+
+[[tool.sane.costs.fixed]]
+name = "Email sign-in links"
+provider = "Resend"
+amount = 0
+currency = "USD"
+period = "monthly"
+note = "Amount not filled in yet. Optional: without RESEND_API_KEY, email sign-in is off."
+
+[[tool.sane.costs.fixed]]
+name = "Driving routes"
+provider = "openrouteservice"
+amount = 0
+currency = "USD"
+period = "monthly"
+note = "Amount not filled in yet. The route check (OPENROUTESERVICE_API_KEY)."
+
+[[tool.sane.costs.fixed]]
+name = "Google sign-in"
+provider = "Google OAuth"
+amount = 0
+currency = "USD"
+period = "monthly"
+note = "Free."
+
+[[tool.sane.costs.fixed]]
+name = "Public data feeds"
+provider = "NIFC WFIGS, SREC, NWS, Nominatim"
+amount = 0
+currency = "USD"
+period = "monthly"
+note = "Free public services: fire, evacuation, weather and address data."

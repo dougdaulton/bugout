@@ -39,6 +39,10 @@ All of the logic is Python. The screens are a thin Next.js app.
 - **On sane-core.** The API runs on sane-core: its tables in the `sane` schema,
   its sign-in, users, sessions and group invites. Members are Sane users in
   Bugout's group. See [`docs/SANE.md`](docs/SANE.md).
+- **Maps on Sane.** The fire and evacuation layers, their colours and the
+  route check's geometry run on Sane's maps plugin (`sane-plugin-maps`): it
+  fetches and caches the feeds, and the screens read the layer styles and the
+  zones of concern from the API. See [`docs/SANE.md`](docs/SANE.md).
 - **Layout** follows the Sane App Dev Standard: one tree at the repo root, in
   the shape `sane init` writes (`backend/`, `frontend/`, `deploy/`, `scripts/`
   and a committed secrets template, `.env.example`). Bugout is a prototype
@@ -146,8 +150,8 @@ any `.env*` file but the template, or if the template holds a value.
 | `OWNER_EMAIL` | The admin account: the Google account you sign in with. |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google OAuth client. Redirect URI `https://<site>/api/auth/callback/google`. |
 | `POSTGRES_PASSWORD` | The production database password. |
-| `OPENROUTESERVICE_API_KEY` | Real driving routes. Without it, the route check uses a straight line. |
-| `RESEND_API_KEY` | Optional: email sign-in links. Without it they're off in production. |
+| `OPENROUTESERVICE_API_KEY` | Optional: real driving routes. Seeds the app's `openrouteservice` Connection (encrypted by sane-core) on first start; after that admins replace the key at `/admin`. Without a key, the route check uses a straight line. |
+| `RESEND_API_KEY` | Optional: email sign-in links (sane-core reads it under this name). Without it they're off in production. |
 | `ALLOWED_EMAILS` | Optional: extra accounts allowed in without an invite. |
 
 `AUTH_SECRET` is gone: sessions are sane-core's. The API maps these names onto
@@ -155,7 +159,12 @@ sane-core's own settings (`backend/app/sane_env.py`): `AUTH_URL` gives
 `APP_BASE_URL` and `ALLOWED_ORIGINS`, `OWNER_EMAIL` + `ALLOWED_EMAILS` the
 sign-up allowlist (`SIGNUP_MODE=allowlist`), `AUTH_GOOGLE_*` the Google client.
 A sane-core name set on its own wins. Admins manage the invite list at `/admin`;
-an invite lets that address sign up and join, and nothing is emailed.
+an invite lets that address sign up and join, and nothing is emailed. Service
+keys are sane-core Connections owned by the app (`app:bugout`): the
+openrouteservice key is seeded from its variable once, then lives encrypted in
+the database, and admins see its health and replace it in `/admin`'s Service
+keys section (see [`docs/SANE.md`](docs/SANE.md)). Back up
+`CONNECTIONS_MASTER_KEY`: without it a stored key can't be read.
 
 ### Deploy
 
@@ -171,7 +180,7 @@ check before the first deploy from the new layout, are in
 ```
 backend/                  Python API: all the logic
   app/domain/             pure domain logic + ports
-  app/adapters/           SQL, ArcGIS, NWS, Nominatim, ORS, Resend
+  app/adapters/           SQL, Sane maps plugin (fire + evac), NWS, Nominatim, ORS, Resend
   app/api/                FastAPI /api/v1
   alembic/                Bugout's migration track (the bugout schema)
   tests/, eval/           tests, scored eval
@@ -183,5 +192,5 @@ docs/                     SANE.md, DEMO.md, HISTORY.md, costs
 charter/, .specify/       governance
 ```
 
-Costs: [`docs/Costs.md`](docs/Costs.md). Built with AI coding agents; see [`docs/Built_With_AI.md`](docs/Built_With_AI.md).
+Costs: declared in `backend/pyproject.toml` for Sane's costs plugin; see [`docs/Costs.md`](docs/Costs.md). Built with AI coding agents; see [`docs/Built_With_AI.md`](docs/Built_With_AI.md).
 Licensed under [Apache-2.0](LICENSE).
