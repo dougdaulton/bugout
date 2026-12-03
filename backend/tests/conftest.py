@@ -60,9 +60,15 @@ def database_url() -> str:
     base = os.environ.get("TEST_POSTGRES_URL")
     if not base:
         pytest.skip("set TEST_POSTGRES_URL to run")
-    url = fresh_postgres(base, "bugout_test")
+    url = fresh_postgres(base, scratch_db_name("bugout_test"))
     migrate(url)
     return url
+
+
+def scratch_db_name(name: str) -> str:
+    """``name``, plus ``TEST_POSTGRES_SUFFIX`` so test runs can share one server."""
+    suffix = os.environ.get("TEST_POSTGRES_SUFFIX", "")
+    return f"{name}_{suffix}" if suffix else name
 
 
 def fresh_postgres(base_url: str, name: str) -> str:

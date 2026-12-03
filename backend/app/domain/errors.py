@@ -1,21 +1,35 @@
 """Domain errors.
 
 Shaped like Sane's ``SaneError`` hierarchy (slug + HTTP status, message is
-``str(exc)``, optional hint) so a Sane adapter can subclass or map them 1:1.
-The domain never imports FastAPI; the API layer turns these into the
-``{error, message, hint?, trace_id}`` envelope.
+``str(exc)``, optional hint, and a string ``key`` with ``params``) so a Sane
+adapter can subclass or map them 1:1. The domain never imports FastAPI or
+Sane; the API layer turns these into the ``{error, message, hint?, trace_id}``
+envelope, with ``message`` in the request's language from the ``key``'s text
+in ``app/locales`` (see docs/TRANSLATIONS.md). ``message`` stays the English
+text for logs.
 """
 
 from __future__ import annotations
+
+from collections.abc import Mapping
 
 
 class BugoutError(Exception):
     slug: str = "internal_error"
     status: int = 500
 
-    def __init__(self, message: str = "", *, hint: str | None = None) -> None:
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        hint: str | None = None,
+        key: str | None = None,
+        params: Mapping[str, object] | None = None,
+    ) -> None:
         super().__init__(message)
         self.hint = hint
+        self.key = key
+        self.params = dict(params or {})
 
 
 class NotAuthenticated(BugoutError):

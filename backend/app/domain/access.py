@@ -77,7 +77,9 @@ class AccessService:
             return self._principal(account, current.role)
         email = normalize_email(account.email)
         if not (account.email_verified and email):
-            raise NotAMember("This account isn't a member of this Bugout")
+            raise NotAMember(
+                "This account isn't a member of this Bugout", key="bugout.error.not_a_member"
+            )
         invite = await self.invites.claim(email, account.id)
         if invite is not None:
             await self.members.add(account.id, invite.role, invited_by=invite.invited_by)
@@ -86,7 +88,9 @@ class AccessService:
             role = self.policy.initial_role(email)
             await self.members.add(account.id, role)
             return self._principal(account, role)
-        raise NotAMember("This account isn't on the invite list yet")
+        raise NotAMember(
+            "This account isn't on the invite list yet", key="bugout.error.not_invited"
+        )
 
     @staticmethod
     def _principal(account: Account, role: Role) -> Principal:
@@ -101,14 +105,16 @@ class InviteService:
     @staticmethod
     def _require_admin(principal: Principal) -> None:
         if not principal.is_admin:
-            raise AdminRequired("Admins only")
+            raise AdminRequired("Admins only", key="bugout.error.admins_only")
 
     async def add(self, admin: Principal, email: str) -> Invite | None:
         """Pre-approve an email. Returns None if it is already a member or invited."""
         self._require_admin(admin)
         e = normalize_email(email)
         if not EMAIL_RE.match(e):
-            raise ValidationFailed("That doesn't look like an email address")
+            raise ValidationFailed(
+                "That doesn't look like an email address", key="bugout.error.invalid_email"
+            )
         if await self.members.find_by_email(e) or await self.invites.exists(e):
             return None
         return await self.invites.add(email=e, invited_by=admin.id)

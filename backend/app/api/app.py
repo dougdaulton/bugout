@@ -15,11 +15,13 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
 from sane_core.demo import seed_demo
+from sane_core.i18n import add_catalog
 from sane_core.main import create_sane_app
 from sane_core.plugins.builtin.oauth_connect import oauth as sane_oauth
 from sane_core.security.ratelimit import rate_limit
@@ -27,6 +29,7 @@ from sqlalchemy import text
 
 from .. import __version__
 from ..adapters.sql import demo_seed  # noqa: F401  (registers Bugout's demo seeder)
+from ..adapters.sql.connections import seed_from_env
 from ..config import Settings, get_settings
 from ..domain import views
 from .container import Container
@@ -35,6 +38,10 @@ from .errors import install_error_handlers
 from .v1 import admin, data
 
 log = logging.getLogger("bugout")
+
+# Bugout's own strings (``bugout.*`` keys), one .po file per language; see
+# docs/TRANSLATIONS.md.
+LOCALES = Path(__file__).resolve().parent.parent / "locales"
 
 # Sane's own callback path, kept so an empty OAUTH_CALLBACK_PATH restores it.
 SANE_CALLBACK_PATH = sane_oauth.CALLBACK_PATH
@@ -57,6 +64,8 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
     """Build the app. ``overrides`` swap container parts (feeds, db) in tests."""
     settings = settings or get_settings()
     container = Container.build(settings, **overrides)
+    # Loading again (each test app) just replaces Bugout's strings.
+    add_catalog(LOCALES, domain="bugout")
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -67,6 +76,11 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
                 result = await seed_demo(s)
                 if result.created:
                     log.info("demo data seeded")
+        # Service keys are Sane Connections; a key still only in the
+        # environment becomes one on first start (see adapters/sql/connections.py).
+        await seed_from_env(
+            container.db, {"OPENROUTESERVICE_API_KEY": settings.openrouteservice_api_key}
+        )
         yield
         await container.close()
 

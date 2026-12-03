@@ -58,12 +58,76 @@ reads the same names.
 |---|---|
 | `AUTH_URL` (its origin) | `APP_BASE_URL`, `ALLOWED_ORIGINS` |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | `AUTH_GOOGLE_CLIENT_ID` / `_SECRET`; `AUTH_GOOGLE_ENABLED` when both are set and not `DEMO` |
-| `RESEND_API_KEY` | `AUTH_MAGIC_LINK_ENABLED`, `MAGIC_LINK_PROVIDER=resend`; without it the link is logged (`console`) outside production and off in production |
+| `RESEND_API_KEY` | `AUTH_MAGIC_LINK_ENABLED`, `MAGIC_LINK_PROVIDER=resend` (Sane reads the key itself, same name); without it the link is logged (`console`) outside production and off in production |
+| `OPENROUTESERVICE_API_KEY` | seeds the `openrouteservice` Connection on first start (below) |
 | `OWNER_EMAIL`, `ALLOWED_EMAILS` | `SIGNUP_MODE=allowlist`, `SIGNUP_ALLOWED_EMAILS`; with neither, `SIGNUP_MODE=invite_only` |
-| (fixed) | `AUTH_PASSWORD_ENABLED=false`, `AUTH_MICROSOFT_ENABLED=false`, `SESSION_EXPIRE_HOURS=720`, `EMAIL_FROM`, `JOBS_MODULES` |
+| (fixed) | `AUTH_PASSWORD_ENABLED=false`, `AUTH_MICROSOFT_ENABLED=false`, `SESSION_EXPIRE_HOURS=720`, `EMAIL_FROM`, `JOBS_MODULES`, `APP_ID=bugout` |
 
 `AUTH_SECRET` is gone. Sane's own `SECRET_KEY` and `CONNECTIONS_MASTER_KEY`
 stay required.
+
+### Service keys are Sane Connections
+
+Bugout's key for an outside service lives in Sane's Connections store
+(`sane.connections`), encrypted with `CONNECTIONS_MASTER_KEY`, owned by the
+app itself: owner `app:bugout` (Sane's `APP_ID`, which `sane_env.py` sets to
+`bugout`). Code: `backend/app/adapters/sql/connections.py`.
+
+- **The openrouteservice key** (driving routes) is a `custom-api-key`
+  Connection named `openrouteservice`, the name the plugin manifest already
+  declares (`domain/catalog.py`). sane-core 1.1.0a1 has no openrouteservice
+  type: `custom-api-key` is its type for any single-secret API key, and the
+  `api-key-connect` plugin (`plugins/api-key-connect` at `core/v1.1.0a1`) is
+  still a README-only stub. When it ships per-provider types, the Connection
+  can move to one.
+- **Read at call time.** The router (`adapters/standalone/feeds.py`) asks for
+  the key on every route check, so a key replaced at `/admin` is used on the
+  next check, with no restart. It records the Connection's health the way
+  `sane_core.email` does: `ok` after a route, `failed` when the service
+  refuses the key (401/403), and `last_used_at`. No key, an unreadable one or
+  no database: a straight line, as before.
+- **Bootstrap: seeded on startup.** When `OPENROUTESERVICE_API_KEY` is set and
+  there is no `openrouteservice` Connection yet, the API creates it as it
+  starts (audited as Sane itself). After that the Connection is the key and
+  the variable is not read: a restart never overwrites a key changed at
+  `/admin`, and the log says so when the variable holds a different key.
+  Two workers starting at once are safe (the Connection's name is unique). A
+  seed that fails (database down) is logged and the API starts anyway; the
+  next start tries again.
+- **Admins see and replace keys** in the Service keys section of `/admin`
+  (`GET /api/v1/admin/connections`, `PUT /api/v1/admin/connections/{name}`
+  with `{"apiKey": ...}`). It lists every Connection the app owns, with its
+  type, health and last use, never the key; replacing one goes through Sane's
+  `update_connection` (audited as the admin, and it revokes delegated tokens).
+  Sane's own `/api/v1/connections` routes and its `/connections` page manage
+  the signed-in user's Connections only; sane-core 1.1.0a1 has no route or
+  page for the app's, so Bugout's admin routes stand in, as they do for
+  invites.
+
+### Mail
+
+Bugout sends no mail of its own: the one email is Sane's sign-in link.
+
+- **Sign-in mail is Sane's and reads settings, not a Connection.** In
+  sane-core 1.1.0a1 the magic link goes through `sane_core.auth.email`
+  (`MAGIC_LINK_PROVIDER`), which reads `RESEND_API_KEY` and `EMAIL_FROM`
+  from Sane's settings. `RESEND_API_KEY` is Sane's own setting name, so it
+  already reaches Sane as is; `sane_env.py` only turns the sign-in link on
+  and picks `resend` when it is set (table above). `sane_core.email`'s own
+  docstring says so: "Sign-in mail (magic links, invites) still goes through
+  `sane_core.auth.email` and its `MAGIC_LINK_PROVIDER` settings."
+- **Sane's email send over a Connection** (`sane_core.email.send_email`) is
+  for an app's own mail: it sends through the app's `smtp` or `resend`
+  Connection (owner `app:<APP_ID>`, credentials `api_key` + `from_address`
+  for Resend) or `EMAIL_BACKEND=console`. Bugout has nothing to send through
+  it yet, so no `resend` Connection is seeded: one would sit beside
+  `RESEND_API_KEY` without changing the sign-in mail, and replacing it at
+  `/admin` would look like it did. When Bugout gets mail of its own (fire
+  alerts), it calls `send_email` and seeds a `resend` Connection from
+  `RESEND_API_KEY` and `EMAIL_FROM` the way the openrouteservice key is
+  seeded; `APP_ID` is already set for it. When Sane's sign-in mail moves onto
+  the app's email Connection, `RESEND_API_KEY` becomes a seed only, like
+  `OPENROUTESERVICE_API_KEY`.
 
 ### Bugout's tables and migrations
 
@@ -99,6 +163,19 @@ all run that. `uv run alembic ...` in `backend/` works on Bugout's track alone
   group (role `member`, a fresh token hash, 365 days), and `landmarks.user_id`
   to the new user ids. Old sessions aren't carried: everyone signs in again.
 
+### Costs, through Sane's costs plugin
+
+Bugout declares its fixed costs in `backend/pyproject.toml`
+(`[[tool.sane.costs.fixed]]`) for Sane's optional costs plugin,
+`sane-plugin-costs` 0.1.0. It installs from the same Sane release tag as
+sane-core (`[tool.uv.sources]`, subdirectory `plugins/costs`) and is pinned in
+`[tool.sane.plugins]`, the only plugins the host loads; bump the dependency and
+the pin together. The plugin serves the declaration at
+`GET /api/v1/plugins/costs` to an app-owned service key with `costs.read`, one
+key per reading service. `SANE_PLUGINS_DISABLED=costs` switches it off. A bad
+declaration fails the plugin at startup (the app still boots), so
+`tests/test_costs.py` checks the real file. See [`Costs.md`](Costs.md).
+
 ### Installing sane-core while tortu-ai/sane is private
 
 uv installs sane-core from the Sane repo at its release tag. The repo is
@@ -132,7 +209,8 @@ rewriting logic. The Next.js screens only call the API.
 | Ports | `domain/ports.py` | domain | unchanged; Sane adapters implement them |
 | View models | `domain/views.py` | domain | feed Sane page blocks instead of React props |
 | SQL adapter | `adapters/sql/` | SQLAlchemy + sane-core | tables in the `bugout` schema, on Sane's mixins |
-| Feed adapter | `adapters/standalone/` | httpx | ORS key and Resend become managed Connections |
+| Maps adapter | `adapters/sane/maps.py` | sane-plugin-maps | done: fire and evac layers on Sane's maps plugin |
+| Feed adapter | `adapters/standalone/` | httpx | stays; the ORS key is already a Connection (`adapters/sql/connections.py`), sign-in mail is Sane's |
 | HTTP | `api/` | FastAPI | routers mount under the plugin's prefix |
 
 ## Sane conventions already in place
@@ -168,9 +246,54 @@ envelope was copied before sane-core was a dependency (see `backend/NOTICE`).
   `sane init` lays out a Sane app (`backend/app/`, `frontend/`, `deploy/`,
   `scripts/`).
 - **Admin routes** are Bugout's (`/api/v1/admin`), over Sane's group service
-  functions, rather than Sane's `/api/v1/groups` routes (no two-step check).
-- **Zones of concern** are listed twice: `domain/catalog.py` (seeder) and
-  `lib/hazards/zones.ts` (zone picker).
+  functions, rather than Sane's `/api/v1/groups` routes (no two-step check),
+  and over Sane's connection service functions for the app's own
+  Connections, which Sane has no routes for.
+- **Map layers** are served from Bugout's own routes (`/api/v1/map-layers`,
+  `/api/v1/map-data`), not the maps plugin's `/api/v1/plugins/maps/*`: Bugout's
+  add the evac level and check Bugout membership.
+
+## Maps: the fire and evacuation layers on Sane's maps plugin
+
+Bugout installs `sane-plugin-maps` 0.1.0 from the same Sane release tag as
+sane-core (`backend/pyproject.toml`: the dependency, its `[tool.uv.sources]`
+line, and the pin in `[tool.sane.plugins]`, which is what makes Sane's plugin
+host load it; bump all three together). `SANE_PLUGINS_DISABLED=maps` would
+switch the plugin's own routes off, but Bugout's layers still need the package.
+
+`adapters/sane/maps.py` registers three layers at startup: `evac-zones` (the
+SREC ArcGIS layer), `fire-perimeters` and `fire-locations` (NIFC WFIGS, limited
+to the Spokane box), or, in the demo, the made-up fire as inline layers. The
+plugin fetches each feed through sane-core's outbound URL guard, caches it per
+layer (`FEED_CACHE_SECONDS`, default 60), and keeps serving the last good copy
+when a fetch fails. `MapsHazardFeed` implements the domain's `HazardFeed` and
+`RouteCheck` ports on that cache: the safe-route check runs on the plugin's
+indexed `route_check`, and the domain only decides what a crossing means
+(Level 2/3 zones and any fire perimeter count). The domain keeps its own
+geometry for the labelled eval and for test doubles (`FeedRouteCheck`).
+
+The zone colours (Level 1 green, 2 yellow, 3 red) are the evac layer's style
+and legend, set once in `domain/catalog.py`; the screens read them, the base
+map tiles (`MAPS_TILE_URL`) and the zones of concern from
+`/api/v1/map-layers` and `/api/v1/zones`. Each list now exists once.
+
+What the plugin doesn't cover yet, kept in Bugout's adapter:
+
+- **No per-layer transform.** The evac level and name are worked out by the
+  domain (`geo.annotate_evac`) on the way out of the cache, so the plugin's own
+  GeoJSON route serves the raw feed, without `__level`.
+- **No spatial filter on `ArcGISSource`.** The fire layers read a prebuilt
+  ArcGIS query URL with the Spokane box as a `GeoJSONUrlSource`, so they aren't
+  paged (the box keeps them small).
+- **No staleness limit.** The plugin serves the last good copy for as long as
+  fetches fail; Bugout treats a layer as unreadable once its fetches have
+  failed for 15 minutes, so an old copy is never graded as current.
+- **No public index accessor.** The route check uses the cache entry's
+  per-fetch `index` slot, as the plugin's own routes do.
+- **No stroke colour** in `StyleHints`, and **no frontend package**: the
+  screens keep Leaflet and turn the style hints into Leaflet options
+  (`frontend/lib/maps/style.ts`) instead of using the plugin's `<MapView>`.
+- **No app User-Agent** for feed requests: the plugin sends its own.
 
 ## What a migration looks like
 
@@ -183,7 +306,8 @@ It is one short-lived pull request, in this repo:
    `create_sane_app()` in `backend/app/main.py`, and its config and deploy
    files. `backend/app/domain/` stays as it is.
 3. Write Sane adapters for the ports beside the old ones: repositories on Sane's
-   session and `TenantScopedMixin`, the router key and mail from Connections.
+   session and `TenantScopedMixin` (the router key already comes from a
+   Connection, and mail is Sane's).
    Then drop the `adapters/standalone/` pieces that Sane replaces.
 4. Mount the routers from `api/v1/` in the Sane app (done: the user is already
    Sane's; the scope can move to `get_tenant_scope` with Sane's tenancy
