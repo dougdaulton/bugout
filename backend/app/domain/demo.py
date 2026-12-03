@@ -23,7 +23,9 @@ class DemoPlace:
 
 @dataclass(frozen=True)
 class DemoUser:
-    id: str
+    """A fictional member. ``key`` names them here; their real id is a Sane user's."""
+
+    key: str
     name: str
     email: str
     role: Role
@@ -31,11 +33,14 @@ class DemoUser:
     places: tuple[DemoPlace, ...] = field(default_factory=tuple)
 
 
+# The first three are Sane's own demo users (Sane's demo seed makes them, in
+# this order): the first is the demo group's admin and the one-click demo
+# sign-in. Bugout names them and gives them places, and adds the rest.
 DEMO_USERS: tuple[DemoUser, ...] = (
     DemoUser(
         "demo-admin",
         "Dana Ops (Demo Admin)",
-        "demo-admin@example.com",
+        "demo@example.com",
         "admin",
         56,
         (
@@ -46,7 +51,7 @@ DEMO_USERS: tuple[DemoUser, ...] = (
     DemoUser(
         "demo-user-1",
         "Maya Chen",
-        "maya.chen@example.com",
+        "demo2@example.com",
         "member",
         49,
         (
@@ -58,7 +63,7 @@ DEMO_USERS: tuple[DemoUser, ...] = (
     DemoUser(
         "demo-user-2",
         "Diego Morales",
-        "diego.morales@example.com",
+        "demo3@example.com",
         "member",
         41,
         (
@@ -112,16 +117,6 @@ DEMO_SHARED_LANDMARKS: tuple[DemoPlace, ...] = (
 )
 
 DEMO_PENDING_INVITES: tuple[str, ...] = ("alex.rivera@example.com", "jordan.blake@example.com")
-
-# Demo login: username -> seeded user. The password is always "demo".
-DEMO_CREDENTIALS: dict[str, str] = {
-    "demo": "demo-admin",
-    "admin": "demo-admin",
-    "user": "demo-user-1",
-    "member": "demo-user-1",
-}
-DEMO_PASSWORD = "demo"
-
 
 # ---- Simulated fire for the demo map ---------------------------------------
 # Real evacuation zones only exist while an order is active, so a demo with live
