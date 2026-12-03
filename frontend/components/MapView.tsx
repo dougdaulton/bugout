@@ -23,7 +23,9 @@ import {
 } from "@/lib/api/landmarks";
 import { geocode, type GeoCandidate } from "@/lib/api/geo";
 import { severityColor, type AlertSummary } from "@/lib/hazards/alerts";
-import { ZONES } from "@/lib/hazards/zones";
+import type { Zone } from "@/lib/hazards/zones";
+import { LAYER_ID, findLayer, type MapLayers } from "@/lib/maps/layers";
+import { circleOptions, pathOptions } from "@/lib/maps/style";
 import { ACTION_BY_HAZARD, HAZARDS } from "@/lib/hazards/hazards";
 
 const ACTION_BADGE: Record<string, string> = {
@@ -68,10 +70,16 @@ export function MapView({
   initialLandmarks,
   currentUserId,
   isAdmin,
+  zones,
+  mapLayers,
 }: {
   initialLandmarks: Landmark[];
   currentUserId: string;
   isAdmin: boolean;
+  /** Zones of concern, from GET /api/v1/zones. */
+  zones: Zone[];
+  /** Base map and layer styles, from GET /api/v1/map-layers (Sane's maps plugin). */
+  mapLayers: MapLayers;
 }) {
   const mapRef = useRef<Leaflet>(null);
   const LRef = useRef<Leaflet>(null);
@@ -95,8 +103,13 @@ export function MapView({
   const [overlays, setOverlays] = useState({ fire: true, evac: true, alerts: true });
   const [alerts, setAlerts] = useState<AlertSummary[]>([]);
   const [alertGeo, setAlertGeo] = useState<FC>(EMPTY_FC);
-  const [activeZoneId, setActiveZoneId] = useState("spokane");
-  const activeZone = ZONES.find((z) => z.id === activeZoneId) ?? ZONES[0];
+  const [activeZoneId, setActiveZoneId] = useState(zones[0]?.id ?? "");
+  const activeZone: Zone | undefined = zones.find((z) => z.id === activeZoneId) ?? zones[0];
+
+  // How each overlay is drawn: the layers the backend registered on Sane's maps plugin.
+  const evacLayer = findLayer(mapLayers.layers, LAYER_ID.evacZones, "fill", STATUS_INFO.none.color);
+  const perimeterLayer = findLayer(mapLayers.layers, LAYER_ID.firePerimeters, "fill", "#b23b3b");
+  const locationLayer = findLayer(mapLayers.layers, LAYER_ID.fireLocations, "circle", "#d7263d");
   const [panelOpen, setPanelOpen] = useState(true);
 
   // Collapse the details panel by default on small screens (map owns the view).
@@ -135,9 +148,10 @@ export function MapView({
         firstHome ? [firstHome.lat, firstHome.lng] : [MAP_DEFAULT.lat, MAP_DEFAULT.lng],
         firstHome ? 12 : MAP_DEFAULT.zoom
       );
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      // Base map tiles as the maps plugin is configured (MAPS_TILE_URL).
+      L.tileLayer(mapLayers.tiles.url, {
         maxZoom: 19,
-        attribution: "© OpenStreetMap",
+        attribution: esc(mapLayers.tiles.attribution),
       }).addTo(map);
       alertLayerRef.current = L.layerGroup().addTo(map);
       fireLayerRef.current = L.layerGroup().addTo(map);
@@ -274,17 +288,10 @@ export function MapView({
     fire.clearLayers();
     if (overlays.fire) {
       L.geoJSON(data.firePerimeters, {
-        style: { color: "#7a2a2a", weight: 2, fillColor: "#b23b3b", fillOpacity: 0.25 },
+        style: (f: any) => pathOptions(perimeterLayer, f?.properties),
       }).addTo(fire);
       L.geoJSON(data.fireLocations, {
-        pointToLayer: (_f: any, ll: any) =>
-          L.circleMarker(ll, {
-            radius: 6,
-            color: "#7a2a2a",
-            fillColor: "#d7263d",
-            fillOpacity: 0.9,
-            weight: 1,
-          }),
+        pointToLayer: (f: any, ll: any) => L.circleMarker(ll, circleOptions(locationLayer, f?.properties)),
       }).addTo(fire);
     }
 
@@ -292,12 +299,8 @@ export function MapView({
     evac.clearLayers();
     if (overlays.evac) {
       L.geoJSON(data.evacZones, {
-        style: (f: any) => {
-          const lvl = f.properties?.__level;
-          const status: ZoneStatus = lvl === 3 ? "l3" : lvl === 2 ? "l2" : lvl === 1 ? "l1" : "none";
-          const c = STATUS_INFO[status].color;
-          return { color: c, weight: 2, fillColor: c, fillOpacity: 0.22 };
-        },
+        // Zone colours by level come with the layer (one list, in the backend).
+        style: (f: any) => pathOptions(evacLayer, f?.properties),
         onEachFeature: (f: any, lyr: any) => {
           const lvl = f.properties?.__level;
           const status: ZoneStatus = lvl === 3 ? "l3" : lvl === 2 ? "l2" : lvl === 1 ? "l1" : "none";
@@ -307,6 +310,8 @@ export function MapView({
         },
       }).addTo(evac);
     }
+    // The layer styles are props that don't change while the map is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, overlays]);
 
   // ---- draw landmarks ----
@@ -454,7 +459,7 @@ export function MapView({
     setTimeout(() => geoInputRef.current?.focus(), 60);
   }
 
-  function selectZone(z: (typeof ZONES)[number]) {
+  function selectZone(z: Zone) {
     setActiveZoneId(z.id);
     if (mapRef.current) mapRef.current.setView([z.lat, z.lng], z.zoom);
     loadAlerts(z.lat, z.lng);
@@ -565,6 +570,7 @@ export function MapView({
         </header>
 
         {/* Active zone profile */}
+        {activeZone ? (
         <section className="mt-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
             Zone — {activeZone.label}, {activeZone.region}
@@ -585,6 +591,7 @@ export function MapView({
             ))}
           </div>
         </section>
+        ) : null}
 
         {/* Active alerts (NWS) */}
         <section className="mt-3">
@@ -796,7 +803,10 @@ export function MapView({
               checked={overlays.fire}
               onChange={(e) => setOverlays({ ...overlays, fire: e.target.checked })}
             />
-            <span className="inline-block h-3 w-3 rounded-sm bg-[#b23b3b]" />
+            <span
+              className="inline-block h-3 w-3 rounded-sm"
+              style={{ background: perimeterLayer.style.color }}
+            />
             Active fire <span className="text-gray-500">(NIFC / FIRMS)</span>
           </label>
           <label className="mt-1 flex items-center gap-2 text-sm">
@@ -805,7 +815,14 @@ export function MapView({
               checked={overlays.evac}
               onChange={(e) => setOverlays({ ...overlays, evac: e.target.checked })}
             />
-            <span className="inline-block h-3 w-3 rounded-sm bg-[#2e8b57]" />
+            <span className="inline-flex h-3 w-3 overflow-hidden rounded-sm" aria-hidden>
+              {(evacLayer.legend.length
+                ? evacLayer.legend.map((e) => e.color)
+                : [evacLayer.style.color]
+              ).map((c) => (
+                <span key={c} className="h-full flex-1" style={{ background: c }} />
+              ))}
+            </span>
             Evacuation zones <span className="text-gray-500">(SREC, official)</span>
           </label>
           <label className="mt-1 flex items-center gap-2 text-sm">
@@ -1038,7 +1055,7 @@ export function MapView({
         <span className="flex-none px-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
           Zones
         </span>
-        {ZONES.map((z) => (
+        {zones.map((z) => (
           <button
             key={z.id}
             onClick={() => selectZone(z)}

@@ -6,19 +6,20 @@ from dataclasses import dataclass
 
 import httpx
 
+from ..adapters.sane.maps import MapsHazardFeed, bugout_layers, register_layers
 from ..adapters.sql.database import Database
 from ..adapters.standalone.feeds import (
-    ArcGisHazardFeed,
     LogMailer,
     NominatimGeocoder,
     NwsAlertFeed,
     OpenRouteServiceRouter,
     ResendMailer,
 )
-from ..adapters.standalone.scenario import ScenarioHazardFeed
 from ..config import Settings
 from ..domain.access import AccessPolicy
-from ..domain.ports import AlertFeed, Geocoder, HazardFeed, Mailer, Router
+from ..domain.demo import DEMO_SCENARIO_NOTICE
+from ..domain.hazards import FeedRouteCheck
+from ..domain.ports import AlertFeed, Geocoder, HazardFeed, Mailer, RouteCheck, Router
 from .ratelimit import SlidingWindowLimiter
 
 
@@ -28,6 +29,7 @@ class Container:
     db: Database
     http: httpx.AsyncClient
     hazards: HazardFeed
+    route_check: RouteCheck
     alerts: AlertFeed
     geocoder: Geocoder
     router: Router
@@ -52,15 +54,19 @@ class Container:
             if settings.resend_api_key
             else LogMailer()
         )
+        # The fire and evac layers live on Sane's maps plugin: live feeds, or the
+        # demo's made-up fire served through the same plugin.
+        scenario = settings.demo and settings.demo_scenario
+        register_layers(
+            bugout_layers(scenario=scenario, refresh_seconds=settings.feed_cache_seconds)
+        )
+        maps = MapsHazardFeed(notice=DEMO_SCENARIO_NOTICE if scenario else None)
         parts: dict[str, object] = dict(
             settings=settings,
             db=Database(settings.database_url),
             http=http,
-            hazards=(
-                ScenarioHazardFeed()
-                if settings.demo and settings.demo_scenario
-                else ArcGisHazardFeed(http, settings.feed_cache_seconds)
-            ),
+            hazards=maps,
+            route_check=maps,
             alerts=NwsAlertFeed(http, nws_ua),
             geocoder=NominatimGeocoder(http, settings.http_user_agent),
             router=OpenRouteServiceRouter(http, settings.openrouteservice_api_key),
@@ -73,6 +79,9 @@ class Container:
             ),
         )
         parts.update(overrides)
+        if "hazards" in overrides and "route_check" not in overrides:
+            # A swapped-in feed (tests) is checked with the domain's own geometry.
+            parts["route_check"] = FeedRouteCheck(overrides["hazards"])  # type: ignore[arg-type]
         return cls(**parts)  # type: ignore[arg-type]
 
     async def close(self) -> None:

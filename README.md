@@ -35,6 +35,10 @@ All of the logic is Python. The screens are a thin Next.js app.
   sign-in and the invite list all live here.
 - **Screens** ([`frontend/`](frontend)): Next.js 15, React 19,
   Tailwind 4, Leaflet. They render and call the API; Next proxies `/api/*` to it.
+- **Maps on Sane.** The fire and evacuation layers, their colours and the
+  route check's geometry run on Sane's maps plugin (`sane-plugin-maps`): it
+  fetches and caches the feeds, and the screens read the layer styles and the
+  zones of concern from the API. See [`docs/SANE.md`](docs/SANE.md).
 - **Sane-ready.** The backend follows Sane's conventions (tenant/persona scoping
   with one scoped read, the error envelope, hashed server-side sessions) so it can
   move onto sane-core as a plugin. See [`docs/SANE.md`](docs/SANE.md).
@@ -152,7 +156,7 @@ check before the first deploy from the new layout, are in
 ```
 backend/                  Python API: all the logic
   app/domain/             pure domain logic + ports
-  app/adapters/           SQL, ArcGIS, NWS, Nominatim, ORS, Resend
+  app/adapters/           SQL, Sane maps plugin (fire + evac), NWS, Nominatim, ORS, Resend
   app/api/                FastAPI /api/v1
   alembic/                migrations
   tests/, eval/           tests, scored eval
