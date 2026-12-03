@@ -69,6 +69,7 @@ evac overlay with fire showing is expected, not a bug.
 
 Inherits tortu-brain canon **v3.0.0** via `charter/bugout-definition.yaml` (`derived_from:
 v3.0.0`, `owner_agent: bugout`, `stack: mixed`: the Sane app profile, a Python backend plus
-Next.js screens). The constitution (`.specify/memory/constitution.md`, 2.0.0) retired DEV-1
-and reversed DEV-2: CI runs a per-repo test suite. Built through GitHub Spec Kit in-repo
+Next.js screens). The constitution (`.specify/memory/constitution.md`, 3.0.0): 2.0.0 retired
+DEV-1 and reversed DEV-2 (CI runs a per-repo test suite); 3.0.0 made sign-up open with a
+proved email (Principle IV). Built through GitHub Spec Kit in-repo
 (`.specify/`, P95).
