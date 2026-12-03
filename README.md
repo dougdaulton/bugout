@@ -68,9 +68,9 @@ so an empty evacuation overlay with fire showing is expected, not a bug.
 
 Every pull request runs [CI](.github/workflows/ci.yml):
 
-- **Backend:** ruff (lint and format), pytest on SQLite and Postgres, and
-  `alembic upgrade head` + `alembic check` on an empty Postgres, so a model change
-  without a migration fails.
+- **Backend:** ruff (lint and format), pytest on Postgres, and the deploy
+  step (`python -m sane_core.cli db upgrade`) + `alembic check` on an empty
+  Postgres, so a model change without a migration fails.
 - **Screens:** type-check, ESLint, a production build, and browser smoke tests
   (Playwright) against demo mode: sign-in, the Level 2 banner, the
   outage-reads-as-unknown banner, adding and deleting a place, and the sign-in
@@ -154,7 +154,7 @@ backend/                  Python API: all the logic
   app/domain/             pure domain logic + ports
   app/adapters/           SQL, ArcGIS, NWS, Nominatim, ORS, Resend
   app/api/                FastAPI /api/v1
-  alembic/                migrations
+  alembic/                Bugout's migration track (the bugout schema)
   tests/, eval/           tests, scored eval
 frontend/                 Next.js screens and tests
 deploy/                   compose files, Dockerfiles

@@ -63,14 +63,15 @@ async def current_user(user: Annotated[Principal | None, Depends(optional_user)]
 CurrentUser = Annotated[Principal, Depends(current_user)]
 
 
-def tenant_scope(c: ContainerDep, user: CurrentUser) -> Scope:
-    """Standalone: every member lives in one tenant + persona (Sane's local/default).
+async def tenant_scope(c: ContainerDep, user: CurrentUser) -> Scope:
+    """Standalone: every member lives in Bugout's one group, under one persona.
 
-    Under Sane this comes from ``sane_core.tenancy.get_tenant_scope`` instead.
+    The group is a real ``sane.tenants`` row. Once members are Sane users with
+    memberships, this comes from ``sane_core.tenancy.get_tenant_scope`` instead.
     """
     return Scope(
         user_id=user.id,
-        tenant_id=c.settings.bugout_tenant_id,
+        tenant_id=await c.group_id(),
         persona_id=c.settings.bugout_persona_id,
     )
 
