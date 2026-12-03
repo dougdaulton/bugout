@@ -164,14 +164,36 @@ all run that (on a demo, `migrate`, `dev.sh` and the smoke tests then run
   `sane.users.id` (migration 0002, which drops Bugout's own `users`, `invites`,
   `auth_sessions` and `magic_link_tokens`).
 - **Old databases:** migration 0001 is a fresh baseline in the `bugout` schema.
-  It refuses to run on a database that still has the pre-Sane tables in
-  `public`, so a redeploy can't come up empty beside them: their rows move
-  across with the import script first. That script (still to write) maps the
-  old `users` to `sane.users` (email, name as `display_name`,
-  `email_verified_at`) with an approved membership in the `bugout` group (role
-  `admin` or `member`), each pending invite to a `sane.invites` row for that
-  group (role `member`, a fresh token hash, 365 days), and `landmarks.user_id`
-  to the new user ids. Old sessions aren't carried: everyone signs in again.
+  A database from before Sane keeps Bugout's tables in `public`, and it isn't
+  upgraded in place: Sane's own track creates `users`, `sessions`, `invites`
+  and `magic_link_tokens` in `public` before moving them into `sane`, so it
+  can't run beside the old tables. `python -m app.cli db upgrade` stops on such
+  a database with a pointer to the import (and 0001 refuses it too, so a
+  redeploy can't come up empty beside the old tables). Instead, upgrade a new,
+  empty database and bring the old rows into it from a separate copy of the
+  old one:
+
+  ```bash
+  uv run python -m app.cli import-legacy --from-url <old database>            # dry run
+  uv run python -m app.cli import-legacy --from-url <old database> --apply
+  ```
+
+  It maps the old `users` to `sane.users` (email, `name` as `display_name`,
+  `email_verified` as `email_verified_at`; an email that already has a Sane
+  user reuses it) with an approved membership in the `bugout` group that keeps
+  each user's old role (`admin` or `member`), each open invite to a
+  `sane.invites` row for that group (role `member`, a fresh token hash, 365
+  days; Bugout's own invites never expired, so every unclaimed one is open),
+  and the landmarks to `bugout.landmarks` in the group and persona, with new
+  UUIDv7 ids, the new user ids and their old `created_at` and `updated_at`.
+  Users and invites go through sane-core's own functions (`create_user`,
+  `update_profile`, `create_invite`), and memberships through Sane's
+  `Membership` model the way the app adds members. Old sessions, sign-in
+  links and Auth.js account links aren't carried: everyone signs in again.
+  It writes in one transaction, ends with a Sane audit event
+  (`bugout.legacy_import`) that makes a second run do nothing, and only reads
+  the old database. The runbook, including the cutover order and the SQL that
+  removes the old tables afterwards, is [`Import_Legacy.md`](Import_Legacy.md).
 
 ### Costs, through Sane's costs plugin
 
