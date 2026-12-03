@@ -71,14 +71,14 @@ jobs:
       # On Postgres (Sane has no SQLite); includes the migrations + alembic check.
       - run: uv run pytest
       # The deploy step on an empty Postgres: Sane's track, then Bugout's.
-      - name: sane_core.cli db upgrade + alembic check on an empty Postgres
+      - name: app.cli db upgrade + alembic check on an empty Postgres
         env:
           DATABASE_URL: postgresql+asyncpg://bugout:bugout@localhost:5432/bugout
           ENV: test
           SECRET_KEY: ci-only-not-a-secret-0000000000000000000000
           CONNECTIONS_MASTER_KEY: Y2ktb25seS1jb25uZWN0aW9ucy1rZXktMDAwMDAwMDA=
         run: |
-          uv run python -m sane_core.cli db upgrade
+          uv run python -m app.cli db upgrade
           uv run alembic check
 
   frontend:

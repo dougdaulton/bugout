@@ -5,7 +5,7 @@ under `op run`, which swaps each reference for its value in memory. No value is
 written to disk.
 
 Item names follow the standard: <app>-<env>-<name>, field `credential`, so
-AUTH_SECRET for bugout in prod is op://<vault-id>/bugout-prod-auth-secret/credential.
+OWNER_EMAIL for bugout in prod is op://<vault-id>/bugout-prod-owner-email/credential.
 A template hint `# op: google-oauth/username` names a different item suffix or
 field. A key marked `# optional` is only fetched when its item exists.
 

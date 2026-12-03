@@ -36,8 +36,9 @@ def _iso(dt: datetime | None) -> str | None:
     return dt.isoformat()
 
 
-def me_view(p: Principal) -> dict[str, Any]:
-    return {"id": p.id, "email": p.email, "name": p.name, "image": p.image, "role": p.role}
+def membership_view(p: Principal, group_id: str) -> dict[str, Any]:
+    """The signed-in member's place in Bugout's group (who they are is Sane's /auth/me)."""
+    return {"userId": p.id, "groupId": group_id, "role": p.role}
 
 
 def landmark_view(lm: Landmark) -> dict[str, Any]:
