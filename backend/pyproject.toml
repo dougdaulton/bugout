@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     # The substrate pin. Bump it together with the tag in [tool.uv.sources]
     # and sane_core_version in [tool.sane]; sane-cli never bumps it.
-    "sane-core==1.1.0a1",
+    "sane-core==1.1.0a2",
     # Sane's maps plugin, from the same release tag as sane-core. Pinned again
     # in [tool.sane.plugins]: the plugin host loads only pinned plugins.
     "sane-plugin-maps==0.1.0",
@@ -44,9 +44,9 @@ required-version = "==0.11.32"
 # delete the deploy key on sane, the SANE_DEPLOY_KEY secret on bugout, and that
 # step; this source line keeps working as is.
 [tool.uv.sources]
-sane-plugin-costs = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a1", subdirectory = "plugins/costs" }
-sane-core = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a1", subdirectory = "core/backend" }
-sane-plugin-maps = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a1", subdirectory = "plugins/maps" }
+sane-plugin-costs = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a2", subdirectory = "plugins/costs" }
+sane-core = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a2", subdirectory = "core/backend" }
+sane-plugin-maps = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a2", subdirectory = "plugins/maps" }
 
 [build-system]
 requires = ["hatchling"]
@@ -72,7 +72,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 # Sane manifest (written by `sane init`; only humans edit it). sane-core
 # refuses to start when its own version doesn't match sane_core_version.
 [tool.sane]
-sane_core_version = "1.1.0a1"
+sane_core_version = "1.1.0a2"
 app_prefix = "bugout"
 # The hostname this app serves (Sane App Dev Standard, section 1).
 production_hostname = "bugout.report"
