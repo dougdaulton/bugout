@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { signOut } from "@/lib/actions";
 import { getSessionState, signInProviders } from "@/lib/session";
 import { DemoSignIn, EmailSignIn } from "@/components/SignIn";
+import { resetEvery } from "@/lib/demo";
 
 // Why the visitor is back here: Sane's sign-in notices, plus Bugout's own.
 const NOTICES: Record<string, string> = {
@@ -55,11 +56,12 @@ export default async function LoginPage({
           </form>
         ) : null}
 
-        {DEMO_MODE ? (
+        {providers.demo ? (
           <div className="mt-6 space-y-3">
             <DemoSignIn />
             <p className="text-center text-xs text-gray-500">
-              Fictional demo data · you sign in as the demo group&apos;s admin.
+              Fictional data, reset {resetEvery(providers.demo)} · you sign in as the demo
+              group&apos;s admin.
             </p>
           </div>
         ) : (
