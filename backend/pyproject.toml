@@ -92,18 +92,18 @@ production_hostname = "bugout.report"
 [[tool.sane.costs.fixed]]
 name = "Hosting"
 provider = "DigitalOcean"
-amount = 0
+amount = 6
 currency = "USD"
 period = "monthly"
-note = "Amount not filled in yet. Bugout's share of the shared droplet that hosts bugout.report and demo.bugout.report, split evenly across the apps on it."
+note = "Estimate, not a bill: about a quarter of a $24/month droplet. Bugout's share of the shared droplet that hosts bugout.report and demo.bugout.report, split evenly across the apps on it."
 
 [[tool.sane.costs.fixed]]
 name = "Domain bugout.report"
 provider = "Domain registrar"
-amount = 0
+amount = 25
 currency = "USD"
 period = "yearly"
-note = "Amount not filled in yet. The site's address; the annual fee (registrar not recorded)."
+note = "Estimate, not a bill: a typical .report renewal. The site's address; the annual fee (registrar not recorded)."
 
 [[tool.sane.costs.fixed]]
 name = "Email sign-in links"
@@ -111,7 +111,7 @@ provider = "Resend"
 amount = 0
 currency = "USD"
 period = "monthly"
-note = "Amount not filled in yet. Optional: without RESEND_API_KEY, email sign-in is off."
+note = "Estimate, not a bill: Resend's free plan should cover a family's sign-in mail. Optional: without RESEND_API_KEY, email sign-in is off."
 
 [[tool.sane.costs.fixed]]
 name = "Driving routes"
@@ -119,7 +119,7 @@ provider = "openrouteservice"
 amount = 0
 currency = "USD"
 period = "monthly"
-note = "Amount not filled in yet. The route check (OPENROUTESERVICE_API_KEY)."
+note = "Estimate, not a bill: openrouteservice's free plan should cover a family's route checks. The route check (OPENROUTESERVICE_API_KEY)."
 
 [[tool.sane.costs.fixed]]
 name = "Google sign-in"
