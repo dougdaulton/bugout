@@ -1,4 +1,27 @@
 <!--
+SYNC IMPACT REPORT (2026-12-03 — open sign-up with a proved email)
+=========================================================================
+Version change: 2.0.0 (RATIFIED) -> 3.0.0 (owner decision; ratified when this PR merges)
+Rationale: the owner decided on 2026-12-03 that Bugout's sign-up is open, with email
+verification: anyone whose email Google or an emailed sign-in link proves may make an
+account and join as a member. MAJOR because Principle IV is redefined: sign-in is no
+longer invite-only. Least-privilege visibility of landmarks is unchanged.
+
+Modified sections:
+  - Principle IV: "Invite-Only, Least-Privilege Access" -> "Proved-Email Sign-Up,
+    Least-Privilege Access". Open sign-up (SIGNUP=open, the default) with a proved email
+    only; passwords stay off; SIGNUP=invite keeps the old invite-only gate; a removed
+    member needs a new invite; the owner is admin. Visibility rules unchanged.
+
+Dependent files updated in the same change:
+  - ✅ charter/bugout-definition.yaml — header and changelog note constitution 3.0.0 (no
+    definition variable changes).
+  - ✅ CLAUDE.md — governance paragraph cites constitution 3.0.0.
+  - ✅ README.md, docs/SANE.md, .env.example, deploy/compose.yml — describe SIGNUP.
+  - ✅ .specify/templates and specs/ — nothing cites invite-only; nothing to change.
+
+--------------------------------------------------------------------------------------
+
 SYNC IMPACT REPORT (2026-12-03 — Python backend + Sane App Dev Standard)
 =========================================================================
 Version change: 1.0.2 (RATIFIED) -> 2.0.0 (RATIFIED, owner-approved amendment)
@@ -203,16 +226,23 @@ Interactive targets MUST be comfortably tappable; safety-critical text MUST meet
 **Rationale:** A preparedness tool that only reads well on a desktop has not shipped for the
 person standing in their driveway deciding whether to leave.
 
-### IV. Invite-Only, Least-Privilege Access
+### IV. Proved-Email Sign-Up, Least-Privilege Access
 
 Landmarks are private by default — a user's home, rally points, and family locations are
-sensitive. Sign-in is invite-only (existing user, `OWNER_EMAIL`, `ALLOWED_EMAILS`, or a pending
-invite managed from the admin page). Regular users see only their own landmarks plus admin
+sensitive. Sign-up is open (`SIGNUP=open`, the default) but every account MUST rest on a
+proved email: Google sign-in only with a verified email, or an emailed one-time link that
+proves the inbox. Password sign-up MUST stay off, and an account whose email is unproved
+MUST NOT join. A new account joins as a member; `OWNER_EMAIL` is the admin. A member an
+admin removed needs a new invite to come back. `SIGNUP=invite` restores invite-only sign-in
+(existing user, `OWNER_EMAIL`, `ALLOWED_EMAILS`, or a pending invite managed from the admin
+page). Regular users see only their own landmarks plus admin
 **shared** landmarks; only an admin can create or remove shared/permanent landmarks. No query
 may widen a member's visibility. (Canon 32 least-privilege.)
 
 **Rationale:** This can hold the home addresses of families, possibly including minors. Access
-minimalism is a safety property, not a preference.
+minimalism is a safety property, not a preference. Open sign-up widens who can have an
+account, not what any account can see: each member still sees only their own landmarks plus
+admin-shared ones, and a proved email keeps strangers from claiming someone else's address.
 
 ### V. Fictional-Safe Demo Isolation
 
@@ -334,7 +364,7 @@ compliant; `/speckit.plan` runs the Constitution Check gate; `/speckit.analyze` 
 **Runtime development guidance:** see `CLAUDE.md` (repo root) and `~/.claude/CLAUDE.md` +
 `~/.claude/rules/*.md` for the global house rules this charter extends rather than replaces.
 
-**Version**: 2.0.0 (RATIFIED) | **Ratified**: 2026-07-05 (owner, decisions bugout/1)
-| **Last Amended**: 2026-12-03 (Python backend + Sane App Dev Standard; DEV-1 retired, DEV-2 reversed)
+**Version**: 3.0.0 (RATIFIED on merge) | **Ratified**: 2026-07-05 (owner, decisions bugout/1)
+| **Last Amended**: 2026-12-03 (Principle IV: open sign-up with a proved email)
 | **Inherits**: tortu-brain core-constitution v2.5.0 (RATIFIED), pinned via
 `charter/bugout-definition.yaml` `derived_from`
