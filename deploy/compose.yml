@@ -30,6 +30,9 @@ x-backend-env: &backend-env
   CONTACT_EMAIL:
   DEMO: ${DEMO:-0}
   DEMO_SCENARIO: ${DEMO_SCENARIO:-1}
+  # Sane's demo reset (compose.demo.yml sets the second for the demo site only).
+  DEMO_RESET_CRON:
+  DEMO_ALLOW_PRODUCTION_RESET:
   # sane-core's own settings (the substrate the API runs on).
   ENV: ${ENV:-production}
   SECRET_KEY:
@@ -86,6 +89,19 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+
+  # Sane's job worker: runs periodic jobs. Off unless an environment turns it
+  # on: the demo does (compose.demo.yml), to reset its data on DEMO_RESET_CRON.
+  # Production has no jobs, so it never starts there.
+  worker:
+    <<: *backend-image
+    profiles: [worker]
+    command: ["python", "-m", "app.cli", "jobs", "worker"]
+    restart: unless-stopped
+    environment: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   frontend:
     image: ${FRONTEND_IMAGE:-bugout-frontend:local}

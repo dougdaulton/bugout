@@ -11,6 +11,9 @@ services:
   backend:
     environment:
       AUTH_URL: https://${DEMO_SITE_ADDRESS:-demo.bugout.report}
+  worker:
+    environment:
+      AUTH_URL: https://${DEMO_SITE_ADDRESS:-demo.bugout.report}
   frontend:
     ports: !reset []
     networks:
