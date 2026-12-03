@@ -133,8 +133,8 @@ any `.env*` file but the template, or if the template holds a value.
 | `OWNER_EMAIL` | The admin account: the Google account you sign in with. |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google OAuth client. Redirect URI `https://<site>/api/auth/callback/google`. |
 | `POSTGRES_PASSWORD` | The production database password. |
-| `OPENROUTESERVICE_API_KEY` | Real driving routes. Without it, the route check uses a straight line. |
-| `RESEND_API_KEY` | Optional: email sign-in links. Without it they're off in production. |
+| `OPENROUTESERVICE_API_KEY` | Optional: real driving routes. Seeds the app's `openrouteservice` Connection (encrypted by sane-core) on first start; after that admins replace the key at `/admin`. Without a key, the route check uses a straight line. |
+| `RESEND_API_KEY` | Optional: email sign-in links (sane-core reads it under this name). Without it they're off in production. |
 | `ALLOWED_EMAILS` | Optional: extra accounts allowed in without an invite. |
 
 `AUTH_SECRET` is gone: sessions are sane-core's. The API maps these names onto
@@ -142,7 +142,12 @@ sane-core's own settings (`backend/app/sane_env.py`): `AUTH_URL` gives
 `APP_BASE_URL` and `ALLOWED_ORIGINS`, `OWNER_EMAIL` + `ALLOWED_EMAILS` the
 sign-up allowlist (`SIGNUP_MODE=allowlist`), `AUTH_GOOGLE_*` the Google client.
 A sane-core name set on its own wins. Admins manage the invite list at `/admin`;
-an invite lets that address sign up and join, and nothing is emailed.
+an invite lets that address sign up and join, and nothing is emailed. Service
+keys are sane-core Connections owned by the app (`app:bugout`): the
+openrouteservice key is seeded from its variable once, then lives encrypted in
+the database, and admins see its health and replace it in `/admin`'s Service
+keys section (see [`docs/SANE.md`](docs/SANE.md)). Back up
+`CONNECTIONS_MASTER_KEY`: without it a stored key can't be read.
 
 ### Deploy
 
