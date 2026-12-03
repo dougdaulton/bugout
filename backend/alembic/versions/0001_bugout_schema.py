@@ -10,8 +10,10 @@ already exists. Ids are UUIDv7 strings from the app.
 
 A database from before Bugout ran on Sane keeps its tables in ``public``.
 This migration refuses to run on one, so a redeploy can't come up with empty
-tables beside the old ones: move the old rows across with the import script
-first.
+tables beside the old ones. Such a database isn't upgraded in place: upgrade a
+new, empty database and bring the old rows into it with the import script
+(``python -m app.cli import-legacy``, docs/Import_Legacy.md). ``app.cli``
+checks for the old tables before Sane's track runs, too.
 """
 
 from __future__ import annotations
@@ -28,7 +30,8 @@ depends_on = None
 
 OLD_TABLES_MESSAGE = (
     "This database still holds Bugout's tables from before Sane (public.landmarks). "
-    "Move their rows into the bugout schema with the import script before upgrading."
+    "Upgrade a new, empty database instead and bring the old rows into it with the "
+    "import script (python -m app.cli import-legacy, docs/Import_Legacy.md)."
 )
 
 
