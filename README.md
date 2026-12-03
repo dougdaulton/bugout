@@ -179,5 +179,5 @@ docs/                     SANE.md, DEMO.md, HISTORY.md, costs
 charter/, .specify/       governance
 ```
 
-Costs: [`docs/Costs.md`](docs/Costs.md). Built with AI coding agents; see [`docs/Built_With_AI.md`](docs/Built_With_AI.md).
+Costs: declared in `backend/pyproject.toml` for Sane's costs plugin; see [`docs/Costs.md`](docs/Costs.md). Built with AI coding agents; see [`docs/Built_With_AI.md`](docs/Built_With_AI.md).
 Licensed under [Apache-2.0](LICENSE).
