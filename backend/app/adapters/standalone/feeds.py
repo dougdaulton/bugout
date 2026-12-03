@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 
@@ -141,28 +141,57 @@ class NominatimGeocoder:
         return out
 
 
-class OpenRouteServiceRouter:
-    URL = "https://api.openrouteservice.org/v2/directions/driving-car/geojson"
+class ApiKeySource(Protocol):
+    """Where a feed gets its key at call time (the app's Connection, see adapters/sql)."""
 
-    def __init__(self, client: httpx.AsyncClient, api_key: str | None) -> None:
-        self.client = client
+    async def get(self) -> str | None: ...
+
+    async def report(self, ok: bool) -> None:
+        """A call with the key went through (``True``) or the service refused the key."""
+        ...
+
+
+class StaticKey:
+    """A fixed key (or none): for tests and one-off scripts."""
+
+    def __init__(self, api_key: str | None) -> None:
         self.api_key = api_key
 
+    async def get(self) -> str | None:
+        return self.api_key
+
+    async def report(self, ok: bool) -> None:
+        return None
+
+
+class OpenRouteServiceRouter:
+    """Driving routes from openrouteservice. The key is read on every call."""
+
+    URL = "https://api.openrouteservice.org/v2/directions/driving-car/geojson"
+
+    def __init__(self, client: httpx.AsyncClient, key: ApiKeySource) -> None:
+        self.client = client
+        self.key = key
+
     async def driving_route(self, origin: LngLat, dest: LngLat) -> RouteResult | None:
-        if not self.api_key:
+        api_key = await self.key.get()
+        if not api_key:
             return None
         try:
             res = await self.client.post(
                 self.URL,
-                headers={"Authorization": self.api_key},
+                headers={"Authorization": api_key},
                 json={"coordinates": [list(origin), list(dest)]},
             )
+            if res.status_code in (401, 403):
+                await self.key.report(False)  # the key itself was refused
+                return None
             res.raise_for_status()
             feat = (res.json().get("features") or [{}])[0]
             coords = (feat.get("geometry") or {}).get("coordinates") or [origin, dest]
             summary = (feat.get("properties") or {}).get("summary") or {}
             dist, dur = summary.get("distance"), summary.get("duration")
-            return RouteResult(
+            result = RouteResult(
                 coords=[(float(c[0]), float(c[1])) for c in coords],
                 distance_miles=dist / 1609.344 if dist is not None else None,
                 duration_min=dur / 60 if dur is not None else None,
@@ -170,3 +199,5 @@ class OpenRouteServiceRouter:
             )
         except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
             return None  # the domain falls back to a straight line
+        await self.key.report(True)
+        return result
