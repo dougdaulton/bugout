@@ -57,7 +57,9 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
         if settings.demo:
             async for s in container.db.session():
                 if await seed_demo(
-                    s, tenant_id=settings.bugout_tenant_id, persona_id=settings.bugout_persona_id
+                    s,
+                    tenant_id=await container.group_id(),
+                    persona_id=settings.bugout_persona_id,
                 ):
                     log.info("demo data seeded")
         yield

@@ -62,7 +62,8 @@ services:
   # One-shot: applies migrations, then exits. The backend waits for it.
   migrate:
     <<: *backend-image
-    command: ["alembic", "upgrade", "head"]
+    # Sane's track (the sane schema), then Bugout's (alembic.ini here, the bugout schema).
+    command: ["python", "-m", "sane_core.cli", "db", "upgrade"]
     environment: *backend-env
     restart: "no"
     depends_on:

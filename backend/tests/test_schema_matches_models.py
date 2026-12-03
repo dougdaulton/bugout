@@ -10,7 +10,7 @@ from .conftest import BACKEND
 
 
 def test_models_match_migrations(database_url):
-    # database_url is already migrated to head, on SQLite and (if set) Postgres.
+    # database_url is already migrated to head (Sane's track, then Bugout's).
     cfg = Config(str(BACKEND / "alembic.ini"))
     cfg.attributes["url"] = database_url
     cfg.attributes["configure_logger"] = False
