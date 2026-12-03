@@ -58,7 +58,9 @@ def _connection_view(
 @router.get("")
 async def overview(admin: CurrentUser, invites: Invites, c: ContainerDep) -> dict[str, Any]:
     pending, members = await invites.overview(admin)
-    return views.admin_view(pending, members, c.settings.owner_email)
+    return views.admin_view(
+        pending, members, c.settings.owner_email, signup_open=c.policy.open_signup
+    )
 
 
 @router.post("/invites", status_code=201)

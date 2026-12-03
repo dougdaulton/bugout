@@ -49,6 +49,7 @@
     "admin": {
       "title": "Admin · Members",
       "intro": "Pre-approve who can sign in. Anyone you add here can join with that email; everyone else is blocked.",
+      "introOpen": "Anyone can create an account with a Google account or an emailed link; both prove the email first. Pre-approving here only lets someone back in after they were removed.",
       "invite": {
         "title": "Pre-approve a member",
         "placeholder": "person@example.com",
@@ -67,7 +68,8 @@
         "joined": "joined {date}",
         "owner": "The owner is always admin.",
         "ownerWithEmail": "The owner ({email}) is always admin.",
-        "allowedEmails": "You can also pre-approve accounts via the <code>ALLOWED_EMAILS</code> env var."
+        "allowedEmails": "You can also pre-approve accounts via the <code>ALLOWED_EMAILS</code> env var.",
+        "signupOpen": "Sign-up is open. Set <code>SIGNUP=invite</code> to let in only invited and pre-approved accounts."
       },
       "keys": {
         "title": "Service keys",

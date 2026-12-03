@@ -20,9 +20,17 @@ What it decides:
   outside production (as Bugout's own sign-in did) and off in production.
   Neither is on for a demo site, which signs in with Sane's one-click demo
   user.
-* Who may get an account (Sane's sign-up gate): ``OWNER_EMAIL`` and
-  ``ALLOWED_EMAILS`` are Sane's allowlist, and anyone holding an invite to
-  Bugout's group may sign up too. With neither set, only invitees may.
+* Who may get an account (Sane's sign-up gate), picked by ``SIGNUP``:
+
+  * ``open`` (the default): anyone may sign up (``SIGNUP_MODE=open``) and
+    joins Bugout's group as a member. Every way in proves the email first
+    (Google only passes a verified email; the emailed link proves the inbox),
+    so an unproved address never gets in.
+  * ``invite``: ``OWNER_EMAIL`` and ``ALLOWED_EMAILS`` are Sane's allowlist,
+    and anyone holding an invite to Bugout's group may sign up too. With
+    neither set, only invitees may.
+
+  Either way ``OWNER_EMAIL`` is the admin.
 * Sessions last 30 days, as Bugout's own did.
 * The app's id is ``bugout`` (``APP_ID``): its own Connections, the
   openrouteservice key among them, are owned by ``app:bugout``.
@@ -47,6 +55,8 @@ APP_ID = "bugout"
 # The module whose import registers Bugout's demo seeder (Sane's CLI imports it).
 DEMO_SEED_MODULE = "app.adapters.sql.demo_seed"
 SESSION_HOURS = 30 * 24
+# ``SIGNUP``: who may make an account (see the module docstring).
+SIGNUP_CHOICES = ("open", "invite")
 
 
 def _flag(value: str | None) -> bool:
@@ -88,10 +98,17 @@ def sane_settings(env: Mapping[str, str]) -> dict[str, str]:
         out["APP_BASE_URL"] = origin
         out["ALLOWED_ORIGINS"] = origin
 
-    allowed = _emails(env.get("OWNER_EMAIL")) + _emails(env.get("ALLOWED_EMAILS"))
-    out["SIGNUP_MODE"] = "allowlist" if allowed else "invite_only"
-    if allowed:
-        out["SIGNUP_ALLOWED_EMAILS"] = ",".join(dict.fromkeys(allowed))
+    signup = (env.get("SIGNUP") or "open").strip().lower()
+    if signup not in SIGNUP_CHOICES:
+        msg = f"SIGNUP must be one of {', '.join(SIGNUP_CHOICES)}, not {signup!r}"
+        raise ValueError(msg)
+    if signup == "open":
+        out["SIGNUP_MODE"] = "open"
+    else:
+        allowed = _emails(env.get("OWNER_EMAIL")) + _emails(env.get("ALLOWED_EMAILS"))
+        out["SIGNUP_MODE"] = "allowlist" if allowed else "invite_only"
+        if allowed:
+            out["SIGNUP_ALLOWED_EMAILS"] = ",".join(dict.fromkeys(allowed))
     return {k: v for k, v in out.items() if v}
 
 
