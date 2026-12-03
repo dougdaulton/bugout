@@ -28,30 +28,25 @@
         "signIn": "Connectez-vous pour gérer vos repères et votre situation d’évacuation.",
         "demo": "Instance de démonstration : explorez un Bugout complet avec des données fictives."
       },
-      "error": {
-        "accessDenied": "Ce compte ne figure pas encore sur la liste des invités.",
-        "rateLimited": "Trop d’e-mails de connexion envoyés depuis cet endroit. Patientez quelques minutes puis réessayez.",
-        "verification": "Ce lien de connexion a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
+      "google": "Continuer avec Google",
+      "noMethod": "Aucune méthode de connexion n’est configurée. Définissez AUTH_GOOGLE_ID/SECRET (ou RESEND_API_KEY) dans l’environnement de l’API.",
+      "disclaimer": "Simple aide à la planification : pour votre sécurité, fiez-vous à Alert Spokane / CodeRed et Watch Duty.",
+      "officialMap": "Carte d’évacuation officielle du SREC",
+      "notice": {
+        "notAMember": "Ce compte ne figure pas encore sur la liste des invités.",
+        "oauthCancelled": "La connexion avec Google a été annulée.",
+        "oauthInvalid": "La connexion avec Google a expiré. Veuillez réessayer.",
+        "oauthRejected": "Google n'a pas pu confirmer ce compte. Veuillez réessayer.",
+        "accountDeleted": "Ce compte a été supprimé.",
         "other": "La connexion a échoué. Veuillez réessayer."
       },
-      "checkEmail": "Consultez vos e-mails : un lien de connexion vous attend.",
+      "signedInAs": "Connecté en tant que {email}.",
       "demo": {
-        "enterAdmin": "Entrer en tant qu’administrateur",
-        "enterMember": "Entrer en tant que membre",
-        "logins": "Données de démonstration fictives · identifiants : <b>demo</b>/<b>demo</b> (administrateur), <b>user</b>/<b>demo</b> (membre)"
-      },
-      "google": "Continuer avec Google",
-      "email": {
-        "placeholder": "vous@exemple.com",
-        "submit": "M’envoyer un lien de connexion"
-      },
-      "noMethod": "Aucune méthode de connexion n’est configurée. Définissez AUTH_GOOGLE_ID/SECRET (ou RESEND_API_KEY) dans votre environnement.",
-      "disclaimer": "Simple aide à la planification : pour votre sécurité, fiez-vous à Alert Spokane / CodeRed et Watch Duty.",
-      "officialMap": "Carte d’évacuation officielle du SREC"
+        "note": "Données de démonstration fictives · vous vous connectez en tant qu'administrateur du groupe de démonstration."
+      }
     },
     "verify": {
-      "intro": "Appuyez sur le bouton pour terminer la connexion. Le lien ne fonctionne qu’une fois.",
-      "submit": "Se connecter à Bugout"
+      "intro": "Appuyez sur le bouton pour terminer la connexion. Le lien ne fonctionne qu’une fois."
     },
     "admin": {
       "title": "Administration · Membres",
@@ -60,7 +55,7 @@
         "title": "Approuver un membre",
         "placeholder": "personne@exemple.com",
         "add": "Ajouter",
-        "help": "La personne se connecte avec Google en utilisant exactement cette adresse. Retirer une invitation en attente révoque l’accès avant qu’elle ne rejoigne."
+        "help": "Ils se connectent avec Google ou un lien reçu par e-mail, à cette adresse exacte. Supprimer une invitation en attente révoque l'accès avant qu'ils ne rejoignent."
       },
       "pending": {
         "title": "Invitations en attente ({count, number})",
@@ -305,7 +300,8 @@
         "intro": "Partez du principe qu’ils peuvent tomber en panne pendant un confinement, et voici comment faire face."
       },
       "sources": "Sources",
-      "footer": "Listes de départ, adaptées des sources ci-dessus : adaptez-les à votre foyer. Simple aide à la planification, pas une consigne officielle."
+      "footer": "Listes de départ, adaptées des sources ci-dessus : adaptez-les à votre foyer. Simple aide à la planification, pas une consigne officielle.",
+      "hazards": "Risques :"
     },
     "status": {
       "l1": {
@@ -477,6 +473,29 @@
         "add": "échec de l’ajout : {message}",
         "delete": "échec de la suppression : {message}",
         "route": "échec de la vérification de l’itinéraire : {message}"
+      }
+    },
+    "signIn": {
+      "enterAdmin": "Entrer en tant qu'administrateur",
+      "demoNotSeeded": "La démonstration est en cours de préparation. Réessayez dans une minute.",
+      "tooMany": "Trop de tentatives depuis cet endroit. Attendez quelques minutes et réessayez.",
+      "failed": "La connexion a échoué. Veuillez réessayer.",
+      "email": {
+        "placeholder": "vous@exemple.com",
+        "submit": "M'envoyer un lien de connexion",
+        "invalid": "Cela ne ressemble pas à une adresse e-mail.",
+        "sent": "Consultez vos e-mails : un lien de connexion vous a été envoyé."
+      },
+      "verify": {
+        "submit": "Se connecter à Bugout",
+        "notInvited": "Cette adresse e-mail ne figure pas encore sur la liste des invités.",
+        "expired": "Ce lien de connexion a expiré ou a déjà été utilisé. Demandez-en un nouveau."
+      },
+      "twoStep": {
+        "intro": "Saisissez le code de votre application d'authentification ou un code de récupération.",
+        "placeholder": "123456",
+        "submit": "Continuer",
+        "wrongCode": "Ce code n'a pas fonctionné. Essayez le code actuel."
       }
     }
   }

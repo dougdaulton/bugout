@@ -70,7 +70,7 @@ ID>` (from `op vault list`), and leave every key empty. Each is fetched from
 
 | Key | 1Password item (field) |
 |---|---|
-| `AUTH_SECRET` | `bugout-prod-auth-secret` (credential) |
+| `SECRET_KEY` / `CONNECTIONS_MASTER_KEY` | `bugout-prod-secret-key` / `bugout-prod-connections-master-key` (credential) |
 | `OWNER_EMAIL` | `bugout-prod-owner-email` (credential) |
 | `POSTGRES_PASSWORD` | `bugout-prod-postgres` (password) |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | `bugout-prod-google-oauth` (username / credential) |
@@ -82,6 +82,7 @@ ID>` (from `op vault list`), and leave every key empty. Each is fetched from
 - The Google OAuth client is the existing one. The callback path is unchanged
   (`/api/auth/callback/google`), so nothing changes in Google's console as long
   as the site address is the same.
+- `AUTH_SECRET` is no longer used (sessions are sane-core's); its item can go.
 - Rivendell needs the `op` CLI and a read-only service account token in
   `OP_SERVICE_ACCOUNT_TOKEN` (root-owned, mode 600, outside the repo).
 
@@ -128,32 +129,36 @@ docker volume create bugout_pgdata
 docker run --rm -v <old volume from step 1>:/from:ro -v bugout_pgdata:/to alpine \
   sh -c 'cp -a /from/. /to/'
 prod up -d
-prod logs migrate                            # should show the upgrades up to 0003
+prod logs migrate                            # Sane's track, then Bugout's 0001
 prod ps                                      # db, backend, frontend, backup up; backend healthy
 ```
 
-`up -d` runs the one-shot `migrate` service before the backend starts. Its first
-run adopts the old app's tables (0001), moves them to Sane's shape (0002) and
-widens the id columns (0003). Leave the old containers stopped, not removed,
-until you're happy (see Rollback).
+`up -d` runs the one-shot `migrate` service before the backend starts
+(`python -m app.cli db upgrade`: Sane's tables in the `sane` schema, then
+Bugout's in the `bugout` schema). The old app's tables sit in `public`, and
+Bugout's 0001 refuses to run while they're there, so the switch waits for the
+import script that moves their rows across (not written yet); until then, don't
+run this step on the production volume. Leave the old containers stopped, not
+removed, until you're happy (see Rollback).
 
 ### 8. Switch the demo over
 
 The demo uses the same images, its own project (`bugout-demo`) and a fresh
-database that seeds itself with fictional data. It needs its own `AUTH_SECRET`,
-not production's, so it doesn't go through the secrets wrapper.
+database that seeds itself with fictional data. It needs its own sane-core
+keys, not production's, so it doesn't go through the secrets wrapper.
 
 ```bash
 demo() { docker compose -f compose.yml -f compose.demo.yml -f compose.demo-traefik.yml "$@"; }
 export BACKEND_IMAGE=ghcr.io/dougdaulton/bugout-backend:$IMAGE_TAG
 export FRONTEND_IMAGE=ghcr.io/dougdaulton/bugout-frontend:$IMAGE_TAG
-export AUTH_SECRET="$(op read "op://<vault ID>/bugout-demo-auth-secret/credential")"
+export SECRET_KEY="$(op read "op://<vault ID>/bugout-demo-secret-key/credential")"
+export CONNECTIONS_MASTER_KEY="$(op read "op://<vault ID>/bugout-demo-connections-master-key/credential")"
 demo pull
 demo up -d --remove-orphans                  # replaces bugout-demo-web-1 and its old db container
-unset AUTH_SECRET
+unset SECRET_KEY CONNECTIONS_MASTER_KEY
 ```
 
-Make the `bugout-demo-auth-secret` item once (any long random string). The old
+Make the two `bugout-demo-*` items once (generate each as `.env.example` says). The old
 demo volume (`bugout-demo_pgdata-demo`) is no longer used; delete it when you
 like.
 

@@ -10,7 +10,7 @@ import {
   HAZARDS_WITH_GUIDANCE,
   type Source,
 } from "@/lib/hazards/hazards";
-import { ZONES } from "@/lib/hazards/zones";
+import type { Zone } from "@/lib/hazards/zones";
 import {
   BASE_KIT,
   HAZARD_KITS,
@@ -22,16 +22,17 @@ import {
 
 type Mode = "bugout" | "shelter";
 
-export function PrepareView() {
+export function PrepareView({ zones }: { zones: Zone[] }) {
   const t = useTranslations("bugout");
-  const [zoneId, setZoneId] = useState(ZONES[0].id);
+  const [zoneId, setZoneId] = useState(zones[0]?.id ?? "");
   const [mode, setMode] = useState<Mode>("bugout");
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
   const zone = useMemo(
-    () => ZONES.find((z) => z.id === zoneId) ?? ZONES[0],
-    [zoneId]
+    () => zones.find((z) => z.id === zoneId) ?? zones[0],
+    [zones, zoneId]
   );
+  const zoneHazards = useMemo(() => zone?.hazards ?? [], [zone]);
 
   // Bug-out: base kit + each hazard's add-on. Shelter: the shelter kit.
   const sections = useMemo(() => {
@@ -51,7 +52,7 @@ export function PrepareView() {
         items: BASE_KIT.map((id) => t(`kit.base.items.${id}`)),
       },
     ];
-    for (const h of zone.hazards) {
+    for (const h of zoneHazards) {
       out.push({
         key: h,
         title: t("prepare.addOns", { icon: HAZARDS[h].icon, hazard: t(`hazard.${h}.label`) }),
@@ -59,15 +60,15 @@ export function PrepareView() {
       });
     }
     return out;
-  }, [zone, mode, t]);
+  }, [zoneHazards, mode, t]);
 
   // "Depends" guidance for hazards whose response is event/zone-specific.
   const dependsNotes = useMemo(
     () =>
-      zone.hazards
+      zoneHazards
         .filter((h) => ACTION_BY_HAZARD[h] === "either" && HAZARDS_WITH_GUIDANCE.has(h))
         .map((h) => ({ h, text: t(`hazard.${h}.guidance`) })),
-    [zone, t]
+    [zoneHazards, t]
   );
 
   // Reputable sources for whatever lists are on screen (deduped).
@@ -75,10 +76,10 @@ export function PrepareView() {
     const list: Source[] =
       mode === "shelter"
         ? [...SHELTER_SOURCES, ...KIT_SOURCES]
-        : [...KIT_SOURCES, ...zone.hazards.map((h) => HAZARD_SOURCES[h])];
+        : [...KIT_SOURCES, ...zoneHazards.map((h) => HAZARD_SOURCES[h])];
     const seen = new Set<string>();
     return list.filter((s) => (seen.has(s.url) ? false : (seen.add(s.url), true)));
-  }, [mode, zone]);
+  }, [mode, zoneHazards]);
 
   const total = sections.reduce((n, s) => n + s.items.length, 0);
   const done = Object.values(checked).filter(Boolean).length;
@@ -120,7 +121,7 @@ export function PrepareView() {
 
       {/* Zone picker */}
       <div className="mt-4 flex flex-wrap gap-1.5">
-        {ZONES.map((z) => (
+        {zones.map((z) => (
           <button
             key={z.id}
             onClick={() => setZoneId(z.id)}
@@ -140,9 +141,9 @@ export function PrepareView() {
       {/* Hazard profile */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-          {t("prepare.zoneHazards", { zone: zone.label })}
+          {zone ? t("prepare.zoneHazards", { zone: zone.label }) : t("prepare.hazards")}
         </span>
-        {zone.hazards.map((h) => (
+        {zoneHazards.map((h) => (
           <span
             key={h}
             className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-white"

@@ -1,23 +1,39 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { getCurrentUser, signInProviders } from "@/lib/session";
+import { signOut } from "@/lib/actions";
+import { getSessionState, signInProviders } from "@/lib/session";
+import { DemoSignIn, EmailSignIn } from "@/components/SignIn";
+
+// Why the visitor is back here: Sane's sign-in notices, plus Bugout's own,
+// each to its string under bugout.login.notice.
+const NOTICES: Record<string, string> = {
+  not_a_member: "notAMember",
+  signup_closed: "notAMember",
+  oauth_cancelled: "oauthCancelled",
+  oauth_invalid: "oauthInvalid",
+  oauth_rejected: "oauthRejected",
+  account_deleted: "accountDeleted",
+};
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; verify?: string }>;
+  searchParams: Promise<{ notice?: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (user) redirect("/map");
+  const session = await getSessionState();
+  if (session.kind === "member") redirect("/map");
+  // Signed in, but not a member of this Bugout: offer to sign out.
+  const account = session.kind === "not_a_member" ? session.user : null;
   const sp = await searchParams;
   const t = await getTranslations("bugout");
+  const notice = sp.notice ? t(`login.notice.${NOTICES[sp.notice] ?? "other"}`) : null;
 
-  // Sign-in is handled by the Python backend; these forms post straight to it
-  // (proxied under /api) and it redirects back here or to /map.
+  // Sign-in is sane-core's (/api/v1/auth/*, proxied under /api); the page
+  // shows the methods its /providers answer says are on.
   const providers = await signInProviders();
-  const DEMO_MODE = providers.demo;
-  const googleSignInEnabled = providers.google;
-  const emailSignInEnabled = providers.email;
+  const DEMO_MODE = providers.demo !== null;
+  const googleSignInEnabled = providers.oauth.includes("google");
+  const emailSignInEnabled = providers.magic_link;
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-brand-600 p-6">
@@ -28,80 +44,37 @@ export default async function LoginPage({
           {DEMO_MODE ? t("login.intro.demo") : t("login.intro.signIn")}
         </p>
 
-        {sp.error ? (
-          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {sp.error === "AccessDenied"
-              ? t("login.error.accessDenied")
-              : sp.error === "RateLimited"
-                ? t("login.error.rateLimited")
-                : sp.error === "Verification"
-                  ? t("login.error.verification")
-                  : t("login.error.other")}
-          </p>
+        {notice ? (
+          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{notice}</p>
         ) : null}
-        {sp.verify ? (
-          <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
-            {t("login.checkEmail")}
-          </p>
+        {account ? (
+          <form action={signOut} className="mt-3 text-sm text-gray-600">
+            {t("login.signedInAs", { email: account.email })}{" "}
+            <button type="submit" className="underline">
+              {t("common.signOut")}
+            </button>
+          </form>
         ) : null}
 
         {DEMO_MODE ? (
           <div className="mt-6 space-y-3">
-            <form action="/api/v1/auth/demo" method="post">
-              <input type="hidden" name="username" value="demo" />
-              <input type="hidden" name="password" value="demo" />
-              <button
-                type="submit"
-                className="w-full rounded-lg bg-brand-600 px-4 py-2.5 font-medium text-white hover:bg-brand-700"
-              >
-                {t("login.demo.enterAdmin")}
-              </button>
-            </form>
-            <form action="/api/v1/auth/demo" method="post">
-              <input type="hidden" name="username" value="user" />
-              <input type="hidden" name="password" value="demo" />
-              <button
-                type="submit"
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 font-medium text-gray-700 shadow-sm hover:bg-gray-50"
-              >
-                {t("login.demo.enterMember")}
-              </button>
-            </form>
+            <DemoSignIn />
             <p className="text-center text-xs text-gray-500">
-              {t.rich("login.demo.logins", { b: (chunks) => <b>{chunks}</b> })}
+              {t("login.demo.note")}
             </p>
           </div>
         ) : (
           <div className="mt-6 space-y-3">
             {googleSignInEnabled ? (
-              <form action="/api/v1/auth/google/login" method="get">
-                <input type="hidden" name="next" value="/map" />
-                <button
-                  type="submit"
-                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 font-medium text-gray-700 shadow-sm hover:bg-gray-50"
-                >
-                  {t("login.google")}
-                </button>
-              </form>
+              <a
+                href="/api/v1/auth/oauth/google/authorize?next=%2Fmap"
+                className="block w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-center font-medium text-gray-700 shadow-sm hover:bg-gray-50"
+              >
+                {t("login.google")}
+              </a>
             ) : null}
 
-            {emailSignInEnabled ? (
-              <form action="/api/v1/auth/magic-link" method="post" className="space-y-2">
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  placeholder={t("login.email.placeholder")}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base outline-none focus:border-brand-500"
-                />
-                <button
-                  type="submit"
-                  className="w-full rounded-lg bg-brand-600 px-4 py-2.5 font-medium text-white hover:bg-brand-700"
-                >
-                  {t("login.email.submit")}
-                </button>
-              </form>
-            ) : null}
+            {emailSignInEnabled ? <EmailSignIn /> : null}
 
             {!googleSignInEnabled && !emailSignInEnabled ? (
               <p className="text-sm text-gray-500">

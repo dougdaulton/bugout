@@ -4,7 +4,9 @@
 #
 # With a .env (copied from .env.example), secrets come from wherever its
 # SECRETS_PROVIDER switch points: the file itself, or 1Password. Without a .env,
-# the app starts in demo mode: fictional data, demo logins, no secrets needed.
+# the app starts in demo mode: fictional data, one-click demo sign-in, no secrets
+# needed. With a .env but no RESEND_API_KEY, emailed sign-in links are printed
+# to the API's log.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -32,7 +34,7 @@ trap 'kill 0' EXIT
 
 cd "$root/backend"
 uv sync
-"${run[@]}" uv run alembic upgrade head
+"${run[@]}" uv run python -m app.cli db upgrade   # Sane's tables, then Bugout's
 "${run[@]}" uv run uvicorn app.main:create_app --factory --reload --port 8000 &
 
 cd "$root/frontend"

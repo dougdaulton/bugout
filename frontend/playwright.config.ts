@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Browser smoke tests against demo mode: fictional data, demo logins and the
+// Browser smoke tests against demo mode: fictional data, Sane's demo sign-in and the
 // made-up fire, so they need no secrets and no live feeds.
 // Starts the API and the built screens. sane-core runs only on Postgres: the
 // default is the dev database (scripts/dev.sh starts it); E2E_DATABASE_URL
@@ -28,7 +28,7 @@ export default defineConfig({
   webServer: [
     {
       command:
-        `cd ../backend && ${backendEnv} uv run alembic upgrade head && ` +
+        `cd ../backend && ${backendEnv} uv run python -m app.cli db upgrade && ` +
         `${backendEnv} uv run uvicorn app.main:create_app --factory --port 8000`,
       url: "http://localhost:8000/api/v1/health",
       reuseExistingServer: !process.env.CI,

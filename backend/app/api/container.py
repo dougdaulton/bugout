@@ -2,24 +2,36 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
+from sane_core.config import Settings as SaneSettings
+from sane_core.config import get_settings as sane_settings
+from sane_core.demo import DEMO_GROUP_SLUG
 
+from ..adapters.sane.maps import MapsHazardFeed, bugout_layers, register_layers
 from ..adapters.sql.database import Database
+from ..adapters.sql.groups import ensure_group, find_group
 from ..adapters.standalone.feeds import (
-    ArcGisHazardFeed,
-    LogMailer,
     NominatimGeocoder,
     NwsAlertFeed,
     OpenRouteServiceRouter,
-    ResendMailer,
 )
-from ..adapters.standalone.scenario import ScenarioHazardFeed
 from ..config import Settings
 from ..domain.access import AccessPolicy
-from ..domain.ports import AlertFeed, Geocoder, HazardFeed, Mailer, Router
-from .ratelimit import SlidingWindowLimiter
+from ..domain.demo import DEMO_SCENARIO_NOTICE, DEMO_SCENARIO_NOTICE_KEY
+from ..domain.hazards import FeedRouteCheck
+from ..domain.ports import AlertFeed, Geocoder, HazardFeed, RouteCheck, Router
+
+
+def access_policy(settings: Settings, sane: SaneSettings) -> AccessPolicy:
+    """Who joins Bugout's group on first sign-in: the owner, and Sane's sign-up allowlist."""
+    listed = sane.signup_mode == "allowlist"
+    return AccessPolicy(
+        owner_email=settings.owner_email,
+        allowed_emails=sane.signup_allowed_email_set if listed else frozenset(),
+        allowed_domains=sane.signup_allowed_domain_set if listed else frozenset(),
+    )
 
 
 @dataclass
@@ -28,12 +40,12 @@ class Container:
     db: Database
     http: httpx.AsyncClient
     hazards: HazardFeed
+    route_check: RouteCheck
     alerts: AlertFeed
     geocoder: Geocoder
     router: Router
-    mailer: Mailer
     policy: AccessPolicy
-    signin_ip_limiter: SlidingWindowLimiter
+    _group_id: str | None = field(default=None, init=False)
 
     @classmethod
     def build(cls, settings: Settings, **overrides: object) -> Container:
@@ -47,33 +59,53 @@ class Container:
                 if nws_ua.endswith(")")
                 else f"{nws_ua} ({settings.contact_email})"
             )
-        mailer: Mailer = (
-            ResendMailer(http, settings.resend_api_key, settings.email_from)
-            if settings.resend_api_key
-            else LogMailer()
+        # The fire and evac layers live on Sane's maps plugin: live feeds, or the
+        # demo's made-up fire served through the same plugin.
+        scenario = settings.demo and settings.demo_scenario
+        register_layers(
+            bugout_layers(scenario=scenario, refresh_seconds=settings.feed_cache_seconds)
+        )
+        maps = MapsHazardFeed(
+            notice=DEMO_SCENARIO_NOTICE if scenario else None,
+            notice_key=DEMO_SCENARIO_NOTICE_KEY if scenario else None,
         )
         parts: dict[str, object] = dict(
             settings=settings,
             db=Database(settings.database_url),
             http=http,
-            hazards=(
-                ScenarioHazardFeed()
-                if settings.demo and settings.demo_scenario
-                else ArcGisHazardFeed(http, settings.feed_cache_seconds)
-            ),
+            hazards=maps,
+            route_check=maps,
             alerts=NwsAlertFeed(http, nws_ua),
             geocoder=NominatimGeocoder(http, settings.http_user_agent),
             router=OpenRouteServiceRouter(http, settings.openrouteservice_api_key),
-            mailer=mailer,
-            signin_ip_limiter=SlidingWindowLimiter(
-                settings.magic_link_max_per_ip, settings.magic_link_window_minutes * 60
-            ),
-            policy=AccessPolicy(
-                owner_email=settings.owner_email, allowed_emails=settings.allowed_email_set
-            ),
+            policy=access_policy(settings, sane_settings()),
         )
         parts.update(overrides)
+        if "hazards" in overrides and "route_check" not in overrides:
+            # A swapped-in feed (tests) is checked with the domain's own geometry.
+            parts["route_check"] = FeedRouteCheck(overrides["hazards"])  # type: ignore[arg-type]
         return cls(**parts)  # type: ignore[arg-type]
+
+    async def group_id(self) -> str:
+        """The id of Bugout's group in ``sane.tenants``.
+
+        Standalone: the ``bugout`` group, made on first use. A demo site uses
+        Sane's demo group, which Sane's demo seed makes (at startup, see
+        ``app.py``); it is looked up every time, as a demo reset remakes it.
+        """
+        if self.settings.demo:
+            async for s in self.db.session():
+                found = await find_group(s, DEMO_GROUP_SLUG)
+            if found is None:
+                raise RuntimeError("The demo data isn't seeded yet (python -m app.cli demo seed)")
+            return found
+        if self._group_id is None:
+            async for s in self.db.session():
+                self._group_id = await ensure_group(
+                    s, self.settings.bugout_group, self.settings.bugout_group_name
+                )
+        assert self._group_id is not None
+        return self._group_id
 
     async def close(self) -> None:
         await self.http.aclose()

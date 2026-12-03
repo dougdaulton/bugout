@@ -33,10 +33,11 @@ def empty_fc() -> FeatureCollection:
 class Scope:
     """Who is asking, and inside which tenant/persona.
 
-    Mirrors Sane's ``TenantScope``. ``tenant_id`` and ``persona_id`` are text
-    slugs (Sane uses ``String(100)``); standalone runs fill ``local`` and
-    ``default``. Services take the scope as an argument and never read it from
-    a global, so the Sane adapter only changes where it comes from.
+    Mirrors Sane's ``TenantScope``. ``tenant_id`` is the id of a Sane group
+    (a ``sane.tenants`` row) and ``persona_id`` a text slug; standalone runs
+    use Bugout's one group and the ``default`` persona. Services take the scope
+    as an argument and never read it from a global, so only the API layer
+    decides where it comes from.
     """
 
     user_id: str
@@ -45,18 +46,42 @@ class Scope:
 
 
 @dataclass(frozen=True)
+class Account:
+    """A signed-in account, as the sign-in provider (Sane) knows it.
+
+    ``email_verified`` is True when an identity provider or an emailed link
+    proved the person owns ``email``; only then can the email join them.
+    """
+
+    id: str
+    email: str | None
+    name: str | None = None
+    email_verified: bool = False
+
+
+@dataclass(frozen=True)
 class Principal:
-    """The signed-in user. Same fields as Sane's ``UserPublic`` plus a role."""
+    """A member of Bugout's group: the signed-in account plus its role there."""
 
     id: str
     email: str | None
     name: str | None
-    image: str | None
     role: Role = "member"
 
     @property
     def is_admin(self) -> bool:
         return self.role == "admin"
+
+
+MembershipStatus = Literal["approved", "pending", "removed"]
+
+
+@dataclass(frozen=True)
+class Membership:
+    """One account's place in Bugout's group (Sane's membership)."""
+
+    role: Role
+    status: MembershipStatus
 
 
 @dataclass
@@ -138,11 +163,12 @@ class Member:
 
 @dataclass
 class Invite:
+    """An open invitation (a pre-approved email) to join Bugout's group."""
+
     id: str
     email: str
     invited_by: str | None
-    accepted_at: datetime | None = None
-    accepted_by_user_id: str | None = None
+    role: Role = "member"
     created_at: datetime | None = None
 
 

@@ -28,30 +28,25 @@
         "signIn": "Inicia sesión para gestionar tus puntos de referencia y tu estado de evacuación.",
         "demo": "Instancia de demostración: explora un Bugout completo con datos ficticios."
       },
-      "error": {
-        "accessDenied": "Esa cuenta todavía no está en la lista de invitados.",
-        "rateLimited": "Se han enviado demasiados correos de inicio de sesión desde aquí. Espera unos minutos y vuelve a intentarlo.",
-        "verification": "Ese enlace de inicio de sesión caducó o ya se usó. Pide uno nuevo.",
-        "other": "No se pudo iniciar sesión. Inténtalo de nuevo."
-      },
-      "checkEmail": "Revisa tu correo: te enviamos un enlace para iniciar sesión.",
-      "demo": {
-        "enterAdmin": "Entrar como administrador",
-        "enterMember": "Entrar como miembro",
-        "logins": "Datos de demostración ficticios · accesos: <b>demo</b>/<b>demo</b> (administrador), <b>user</b>/<b>demo</b> (miembro)"
-      },
       "google": "Continuar con Google",
-      "email": {
-        "placeholder": "tu@ejemplo.com",
-        "submit": "Envíame un enlace para iniciar sesión"
-      },
-      "noMethod": "No hay ningún método de inicio de sesión configurado. Define AUTH_GOOGLE_ID/SECRET (o RESEND_API_KEY) en tu entorno.",
+      "noMethod": "No hay ningún método de inicio de sesión configurado. Define AUTH_GOOGLE_ID/SECRET (o RESEND_API_KEY) en el entorno de la API.",
       "disclaimer": "Solo es una ayuda para planificar: para tu seguridad, confía en Alert Spokane / CodeRed y Watch Duty.",
-      "officialMap": "Mapa oficial de evacuación de SREC"
+      "officialMap": "Mapa oficial de evacuación de SREC",
+      "notice": {
+        "notAMember": "Esa cuenta todavía no está en la lista de invitados.",
+        "oauthCancelled": "Se canceló el inicio de sesión con Google.",
+        "oauthInvalid": "El inicio de sesión con Google caducó. Vuelve a intentarlo.",
+        "oauthRejected": "Google no pudo confirmar esa cuenta. Vuelve a intentarlo.",
+        "accountDeleted": "Esa cuenta se eliminó.",
+        "other": "No se pudo iniciar sesión. Vuelve a intentarlo."
+      },
+      "signedInAs": "Sesión iniciada como {email}.",
+      "demo": {
+        "note": "Datos ficticios de demostración · entras como administrador del grupo de demostración."
+      }
     },
     "verify": {
-      "intro": "Pulsa el botón para terminar de iniciar sesión. El enlace funciona una sola vez.",
-      "submit": "Iniciar sesión en Bugout"
+      "intro": "Pulsa el botón para terminar de iniciar sesión. El enlace funciona una sola vez."
     },
     "admin": {
       "title": "Administración · Miembros",
@@ -60,7 +55,7 @@
         "title": "Aprobar a un miembro",
         "placeholder": "persona@ejemplo.com",
         "add": "Añadir",
-        "help": "Inician sesión con Google usando exactamente ese correo. Quitar una invitación pendiente retira el acceso antes de que se unan."
+        "help": "Inician sesión con Google o con un enlace por correo usando exactamente ese correo. Quitar una invitación pendiente revoca el acceso antes de que se unan."
       },
       "pending": {
         "title": "Invitaciones pendientes ({count, number})",
@@ -305,7 +300,8 @@
         "intro": "Da por hecho que pueden fallar mientras te refugias en casa, y cómo arreglártelas."
       },
       "sources": "Fuentes",
-      "footer": "Listas de partida, adaptadas de las fuentes anteriores: ajústalas a tu hogar. Solo es una ayuda para planificar, no una guía oficial."
+      "footer": "Listas de partida, adaptadas de las fuentes anteriores: ajústalas a tu hogar. Solo es una ayuda para planificar, no una guía oficial.",
+      "hazards": "Peligros:"
     },
     "status": {
       "l1": {
@@ -477,6 +473,29 @@
         "add": "no se pudo añadir: {message}",
         "delete": "no se pudo eliminar: {message}",
         "route": "no se pudo comprobar la ruta: {message}"
+      }
+    },
+    "signIn": {
+      "enterAdmin": "Entrar como administrador",
+      "demoNotSeeded": "La demostración se está preparando. Vuelve a intentarlo en un minuto.",
+      "tooMany": "Demasiados intentos desde aquí. Espera unos minutos y vuelve a intentarlo.",
+      "failed": "No se pudo iniciar sesión. Vuelve a intentarlo.",
+      "email": {
+        "placeholder": "tu@ejemplo.com",
+        "submit": "Envíame un enlace para iniciar sesión",
+        "invalid": "Eso no parece una dirección de correo electrónico.",
+        "sent": "Revisa tu correo: te enviamos un enlace para iniciar sesión."
+      },
+      "verify": {
+        "submit": "Iniciar sesión en Bugout",
+        "notInvited": "Ese correo todavía no está en la lista de invitados.",
+        "expired": "Ese enlace para iniciar sesión caducó o ya se usó. Pide uno nuevo."
+      },
+      "twoStep": {
+        "intro": "Escribe el código de tu aplicación de autenticación o un código de recuperación.",
+        "placeholder": "123456",
+        "submit": "Continuar",
+        "wrongCode": "Ese código no funcionó. Prueba con el actual."
       }
     }
   }
