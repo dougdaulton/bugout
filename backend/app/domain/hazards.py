@@ -55,6 +55,7 @@ class MapDataService:
             fire_locations=locs,
             errors=errors,
             notice=getattr(self.hazards, "notice", None),
+            notice_key=getattr(self.hazards, "notice_key", None),
         )
 
 
@@ -148,4 +149,8 @@ class GeocodeService:
         try:
             return await self.geocoder.search(q)
         except Exception as exc:  # noqa: BLE001
-            raise UpstreamError(f"Address lookup failed: {exc}") from exc
+            raise UpstreamError(
+                f"Address lookup failed: {exc}",
+                key="bugout.error.address_lookup_failed",
+                params={"detail": exc},
+            ) from exc

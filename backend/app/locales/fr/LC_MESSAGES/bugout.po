@@ -1,0 +1,56 @@
+# French strings for Bugout.
+# MACHINE-TRANSLATED: written by a machine from the English file, not yet checked by a person.
+# Remove this line once a French speaker has reviewed every string.
+# Placeholders like {field} are filled in by Bugout; keep them as they are.
+msgid ""
+msgstr ""
+"Project-Id-Version: Bugout 0.2\n"
+"Report-Msgid-Bugs-To: Bugout maintainers\n"
+"POT-Creation-Date: 2026-12-03 00:00+0000\n"
+"PO-Revision-Date: 2026-12-03 00:00+0000\n"
+"Last-Translator: Machine translation (not yet reviewed)\n"
+"Language: fr\n"
+"Language-Team: Unassigned\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "bugout.demo.scenario_notice"
+msgstr "Incendie simulé pour la démonstration. Rien de réel : les zones et l’incendie sont inventés."
+
+msgid "bugout.error.access_denied"
+msgstr "Ce compte ne figure pas encore sur la liste des invités"
+
+msgid "bugout.error.address_lookup_failed"
+msgstr "La recherche d’adresse a échoué : {detail}"
+
+msgid "bugout.error.admins_only"
+msgstr "Réservé aux administrateurs"
+
+msgid "bugout.error.invalid_email"
+msgstr "Cela ne ressemble pas à une adresse e-mail"
+
+msgid "bugout.error.landmark_delete_forbidden"
+msgstr "Seul son auteur (ou un administrateur, pour un repère partagé) peut le supprimer"
+
+msgid "bugout.error.landmark_edit_forbidden"
+msgstr "Seul son auteur (ou un administrateur, pour un repère partagé) peut le modifier"
+
+msgid "bugout.error.landmark_field_invalid"
+msgstr "Repère non valide : « {field} » est incorrect"
+
+msgid "bugout.error.landmark_field_required"
+msgstr "Repère non valide : « {field} » est obligatoire"
+
+msgid "bugout.error.landmark_invalid"
+msgstr "Repère non valide"
+
+msgid "bugout.error.landmark_not_found"
+msgstr "Repère introuvable"
+
+msgid "bugout.error.location_required"
+msgstr "lat/lng obligatoires"
+
+msgid "bugout.error.update_invalid"
+msgstr "Modification non valide"

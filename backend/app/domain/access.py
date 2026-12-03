@@ -65,7 +65,9 @@ class AccessService:
         """Resolve (or create) the member for a verified email, or raise AccessDenied."""
         e = normalize_email(email)
         if not await self.may_sign_in(e):
-            raise AccessDenied("That account isn't on the invite list yet")
+            raise AccessDenied(
+                "That account isn't on the invite list yet", key="bugout.error.access_denied"
+            )
         member = await self.members.find_by_email(e)
         if member is None:
             member = await self.members.create(
@@ -85,14 +87,16 @@ class InviteService:
     @staticmethod
     def _require_admin(principal: Principal) -> None:
         if not principal.is_admin:
-            raise AdminRequired("Admins only")
+            raise AdminRequired("Admins only", key="bugout.error.admins_only")
 
     async def add(self, admin: Principal, email: str) -> Invite | None:
         """Pre-approve an email. Returns None if it is already a member or invited."""
         self._require_admin(admin)
         e = normalize_email(email)
         if not EMAIL_RE.match(e):
-            raise ValidationFailed("That doesn't look like an email address")
+            raise ValidationFailed(
+                "That doesn't look like an email address", key="bugout.error.invalid_email"
+            )
         if await self.members.find_by_email(e) or await self.invites.exists(e):
             return None
         return await self.invites.add(email=e, invited_by=admin.id)

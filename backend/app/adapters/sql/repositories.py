@@ -90,7 +90,7 @@ class SqlLandmarkRepository:
         stmt = scoped(select(LandmarkRow), LandmarkRow, scope).where(LandmarkRow.id == landmark_id)
         row = (await self.s.scalars(stmt)).first()
         if row is None:
-            raise NotFound("Landmark not found")
+            raise NotFound("Landmark not found", key="bugout.error.landmark_not_found")
         for key, value in changes.items():
             setattr(row, key, value)
         row.updated_at = utcnow()
