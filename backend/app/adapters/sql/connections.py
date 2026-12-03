@@ -5,7 +5,7 @@ A key Bugout uses to call an outside service lives in Sane's Connections store
 app itself (owner ``app:<APP_ID>``, ``app:bugout``). Today that is one key:
 openrouteservice's, for driving routes, as a ``custom-api-key`` connection
 named ``openrouteservice`` (the name the plugin manifest already declares).
-sane-core 1.1.0a1 has no openrouteservice type; ``custom-api-key`` is its type
+sane-core 1.1.0a2 has no openrouteservice type; ``custom-api-key`` is its type
 for any single-secret API key, and the ``api-key-connect`` plugin that would
 add per-provider ones is still a stub at that tag.
 

@@ -3,7 +3,7 @@
 ## Bugout runs on sane-core
 
 The API is built by `sane_core.main.create_sane_app` (`backend/app/api/app.py`),
-pinned to sane-core 1.1.0a1 (`backend/pyproject.toml`: the dependency, the git
+pinned to sane-core 1.1.0a2 (`backend/pyproject.toml`: the dependency, the git
 tag in `[tool.uv.sources]` and `[tool.sane].sane_core_version`; bump all three
 together). Bugout's own routers mount first through `extra_routers`, so its
 `/api/v1/health` answers where Sane has the same path. Sign-in, sessions, users
@@ -84,9 +84,9 @@ app itself: owner `app:bugout` (Sane's `APP_ID`, which `sane_env.py` sets to
 
 - **The openrouteservice key** (driving routes) is a `custom-api-key`
   Connection named `openrouteservice`, the name the plugin manifest already
-  declares (`domain/catalog.py`). sane-core 1.1.0a1 has no openrouteservice
+  declares (`domain/catalog.py`). sane-core 1.1.0a2 has no openrouteservice
   type: `custom-api-key` is its type for any single-secret API key, and the
-  `api-key-connect` plugin (`plugins/api-key-connect` at `core/v1.1.0a1`) is
+  `api-key-connect` plugin (`plugins/api-key-connect` at `core/v1.1.0a2`) is
   still a README-only stub. When it ships per-provider types, the Connection
   can move to one.
 - **Read at call time.** The router (`adapters/standalone/feeds.py`) asks for
@@ -109,7 +109,7 @@ app itself: owner `app:bugout` (Sane's `APP_ID`, which `sane_env.py` sets to
   type, health and last use, never the key; replacing one goes through Sane's
   `update_connection` (audited as the admin, and it revokes delegated tokens).
   Sane's own `/api/v1/connections` routes and its `/connections` page manage
-  the signed-in user's Connections only; sane-core 1.1.0a1 has no route or
+  the signed-in user's Connections only; sane-core 1.1.0a2 has no route or
   page for the app's, so Bugout's admin routes stand in, as they do for
   invites.
 
@@ -118,7 +118,7 @@ app itself: owner `app:bugout` (Sane's `APP_ID`, which `sane_env.py` sets to
 Bugout sends no mail of its own: the one email is Sane's sign-in link.
 
 - **Sign-in mail is Sane's and reads settings, not a Connection.** In
-  sane-core 1.1.0a1 the magic link goes through `sane_core.auth.email`
+  sane-core 1.1.0a2 the magic link goes through `sane_core.auth.email`
   (`MAGIC_LINK_PROVIDER`), which reads `RESEND_API_KEY` and `EMAIL_FROM`
   from Sane's settings. `RESEND_API_KEY` is Sane's own setting name, so it
   already reaches Sane as is; `sane_env.py` only turns the sign-in link on

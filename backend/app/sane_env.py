@@ -28,7 +28,7 @@ What it decides:
   openrouteservice key among them, are owned by ``app:bugout``.
 
 The emailed sign-in link is sent by Sane's sign-in mail
-(``sane_core.auth.email``), which in sane-core 1.1.0a1 reads
+(``sane_core.auth.email``), which in sane-core 1.1.0a2 reads
 ``RESEND_API_KEY`` and ``EMAIL_FROM`` from settings, not from a Connection;
 Sane's ``send_email`` (over an ``smtp``/``resend`` Connection) is for an
 app's own mail, and Bugout sends none. See docs/SANE.md.
