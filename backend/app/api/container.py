@@ -27,12 +27,18 @@ from ..domain.ports import AlertFeed, Geocoder, HazardFeed, RouteCheck, Router
 
 
 def access_policy(settings: Settings, sane: SaneSettings) -> AccessPolicy:
-    """Who joins Bugout's group on first sign-in: the owner, and Sane's sign-up allowlist."""
+    """Who joins Bugout's group on first sign-in, following Sane's sign-up gate.
+
+    Open sign-up: anyone Sane lets make an account (a proved email) joins as a
+    member. Otherwise the owner and Sane's sign-up allowlist; invitees in
+    either case.
+    """
     listed = sane.signup_mode == "allowlist"
     return AccessPolicy(
         owner_email=settings.owner_email,
         allowed_emails=sane.signup_allowed_email_set if listed else frozenset(),
         allowed_domains=sane.signup_allowed_domain_set if listed else frozenset(),
+        open_signup=sane.signup_mode == "open",
     )
 
 

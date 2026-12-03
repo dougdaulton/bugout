@@ -130,10 +130,15 @@ def geo_view(c: GeoCandidate) -> dict[str, Any]:
 
 
 def admin_view(
-    pending: list[Invite], members: list[Member], owner_email: str | None
+    pending: list[Invite],
+    members: list[Member],
+    owner_email: str | None,
+    *,
+    signup_open: bool = False,
 ) -> dict[str, Any]:
     return {
         "ownerEmail": owner_email,
+        "signupOpen": signup_open,
         "pendingInvites": [
             {"id": i.id, "email": i.email, "createdAt": _iso(i.created_at)} for i in pending
         ],

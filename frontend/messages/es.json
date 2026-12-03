@@ -53,6 +53,7 @@
     "admin": {
       "title": "Administración · Miembros",
       "intro": "Aprueba de antemano quién puede iniciar sesión. Cualquier persona que añadas aquí puede unirse con ese correo; los demás quedan bloqueados.",
+      "introOpen": "Cualquiera puede crear una cuenta con Google o con un enlace por correo; ambos comprueban el correo primero. Aprobar aquí de antemano solo deja volver a alguien que fue eliminado.",
       "invite": {
         "title": "Aprobar a un miembro",
         "placeholder": "persona@ejemplo.com",
@@ -71,7 +72,8 @@
         "joined": "se unió el {date}",
         "owner": "La persona propietaria siempre es administradora.",
         "ownerWithEmail": "La persona propietaria ({email}) siempre es administradora.",
-        "allowedEmails": "También puedes aprobar cuentas con la variable de entorno <code>ALLOWED_EMAILS</code>."
+        "allowedEmails": "También puedes aprobar cuentas con la variable de entorno <code>ALLOWED_EMAILS</code>.",
+        "signupOpen": "El registro está abierto. Pon <code>SIGNUP=invite</code> para dejar entrar solo a cuentas invitadas o aprobadas de antemano."
       },
       "keys": {
         "title": "Claves de servicio",

@@ -59,8 +59,10 @@ All of the logic is Python. The screens are a thin Next.js app.
   `/alerts`) signed out, from server-side caches and with a per-visitor rate
   limit (`RATE_LIMIT_MAP_DATA`, `RATE_LIMIT_ALERTS`, default 60 a minute and
   1000 an hour). Everything personal stays signed-in only (below).
-- **Sign-in** with Google or an emailed link (sane-core's), invite-gated: the
-  owner is admin, others get in only if invited or on `ALLOWED_EMAILS`. Each
+- **Sign-in** with Google or an emailed link (sane-core's). Sign-up is open
+  (`SIGNUP=open`, the default): anyone whose email Google or the link proves
+  gets an account and joins as a member; the owner is admin. `SIGNUP=invite`
+  lets in only invited addresses and `ALLOWED_EMAILS`. Each
   person sees their own landmarks, plus any the admin shares. Landmarks, the
   address lookup and the route check (which call paid or rate-limited outside
   services) and `/admin` need a member's sign-in.
@@ -163,12 +165,14 @@ any `.env*` file but the template, or if the template holds a value.
 | `POSTGRES_PASSWORD` | The production database password. |
 | `OPENROUTESERVICE_API_KEY` | Optional: real driving routes. Seeds the app's `openrouteservice` Connection (encrypted by sane-core) on first start; after that admins replace the key at `/admin`. Without a key, the route check uses a straight line. |
 | `RESEND_API_KEY` | Optional: email sign-in links (sane-core reads it under this name). Without it they're off in production. |
-| `ALLOWED_EMAILS` | Optional: extra accounts allowed in without an invite. |
+| `SIGNUP` | Optional: `open` (the default; anyone with a proved email) or `invite` (only invites, the owner and `ALLOWED_EMAILS`). |
+| `ALLOWED_EMAILS` | Optional, with `SIGNUP=invite`: extra accounts allowed in without an invite. |
 
 `AUTH_SECRET` is gone: sessions are sane-core's. The API maps these names onto
 sane-core's own settings (`backend/app/sane_env.py`): `AUTH_URL` gives
-`APP_BASE_URL` and `ALLOWED_ORIGINS`, `OWNER_EMAIL` + `ALLOWED_EMAILS` the
-sign-up allowlist (`SIGNUP_MODE=allowlist`), `AUTH_GOOGLE_*` the Google client.
+`APP_BASE_URL` and `ALLOWED_ORIGINS`, `SIGNUP` the sign-up gate
+(`SIGNUP_MODE=open`, or with `SIGNUP=invite` the allowlist from `OWNER_EMAIL` +
+`ALLOWED_EMAILS`), `AUTH_GOOGLE_*` the Google client.
 A sane-core name set on its own wins. Admins manage the invite list at `/admin`;
 an invite lets that address sign up and join, and nothing is emailed. Service
 keys are sane-core Connections owned by the app (`app:bugout`): the
