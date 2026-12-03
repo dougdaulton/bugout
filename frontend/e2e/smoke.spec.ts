@@ -10,10 +10,35 @@ async function enterAsAdmin(page: Page) {
 
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "HOME" });
 
-test("signed-out visitors land on the login page", async ({ page }) => {
-  await page.goto("/map");
+test("signed-out visitors browse the map without an account", async ({ page }) => {
+  // A guest's map makes no personal calls: no landmarks, no status, no lookups.
+  const personal: string[] = [];
+  page.on("request", (req) => {
+    if (/\/api\/v1\/(landmarks|geocode|route-danger)/.test(req.url())) personal.push(req.url());
+  });
+  await page.goto("/login");
+  await page.getByRole("link", { name: "View the map without signing in" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await expect(page.getByRole("region", { name: /Map of evacuation zones/ })).toBeVisible();
+  // The public layers load (the demo's made-up fire is labelled as such).
+  await expect(page.getByRole("note")).toContainText("DEMO", { timeout: 20_000 });
+  await expect(page.getByText(/not an official alert/)).toBeVisible();
+  // Where their own places would be, a prompt to sign in instead.
+  await expect(page.getByRole("link", { name: "Sign in or create an account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "+ Tap map" })).toHaveCount(0);
+  await expect(banner(page)).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(personal).toEqual([]);
+  await page.screenshot({ path: "test-results/screenshots/map-signed-out.png" });
+
+  await page.getByRole("link", { name: "Sign in or create an account" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("button", { name: "Enter as Admin" })).toBeVisible();
+});
+
+test("signed-out visitors still can't open admin", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("demo admin sees the made-up fire put home at Level 2", async ({ page }) => {
@@ -64,5 +89,6 @@ test("the sign-in link page doesn't sign in until its button is pressed", async 
   await page.getByRole("button", { name: "Sign in to Bugout" }).click();
   await expect(page.getByText("expired or was already used")).toBeVisible();
   await page.goto("/map");
-  await expect(page).toHaveURL(/\/login$/); // still signed out
+  // Still signed out: the map opens as a guest's, asking them to sign in.
+  await expect(page.getByRole("link", { name: "Sign in or create an account" })).toBeVisible();
 });

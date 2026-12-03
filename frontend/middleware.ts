@@ -1,13 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-
-const PUBLIC_EXACT = new Set(["/", "/login", "/login/two-step", "/auth/verify"]);
-// /api/* is proxied to the Python backend, which does its own auth checks.
-const PUBLIC_PREFIXES = ["/api/"];
-
-function isPublic(pathname: string): boolean {
-  if (PUBLIC_EXACT.has(pathname)) return true;
-  return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p));
-}
+import { isPublicPath } from "@/lib/routes";
 
 // The backend's session cookie (Sane's default name). Its value is checked by
 // the backend; this is only a fast redirect for signed-out visitors.
@@ -19,7 +11,7 @@ function hasSessionCookie(req: NextRequest): boolean {
 
 export function middleware(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl;
-  if (isPublic(pathname)) return NextResponse.next();
+  if (isPublicPath(pathname)) return NextResponse.next();
 
   if (!hasSessionCookie(req)) {
     return NextResponse.redirect(new URL("/login", req.nextUrl.origin));
