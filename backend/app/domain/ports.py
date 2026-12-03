@@ -66,13 +66,30 @@ class InviteRepository(Protocol):
 
 
 class HazardFeed(Protocol):
-    """Live map layers (ArcGIS today)."""
+    """Live map layers (the maps plugin's cached feeds under Sane).
+
+    Evac zones come annotated (``__level``, ``__name``; see ``geo.annotate_evac``).
+    A method raises when its layer can't be read.
+    """
 
     async def evac_zones(self) -> FeatureCollection: ...
 
     async def fire_perimeters(self) -> FeatureCollection: ...
 
     async def fire_locations(self) -> FeatureCollection: ...
+
+
+class RouteCheck(Protocol):
+    """Which hazard features a path crosses. Each method raises when its layer
+    can't be read, so the caller never mistakes an outage for a clear path."""
+
+    async def crosses_fire(self, coords: list[LngLat]) -> bool:
+        """Does the path touch or pass through any fire perimeter?"""
+        ...
+
+    async def evac_zones_crossed(self, coords: list[LngLat]) -> list[dict[str, Any]]:
+        """Annotated properties (``__level``, ``__name``) of each evac zone the path crosses."""
+        ...
 
 
 class AlertFeed(Protocol):

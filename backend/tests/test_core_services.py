@@ -4,6 +4,7 @@ from app.domain.access import AccessDenied, AccessPolicy, AccessService, InviteS
 from app.domain.errors import AdminRequired, Forbidden, NotFound, UpstreamError, ValidationFailed
 from app.domain.hazards import (
     AlertService,
+    FeedRouteCheck,
     GeocodeService,
     MapDataService,
     RouteDangerService,
@@ -140,20 +141,21 @@ async def test_route_danger_driving_and_fallback():
     b = await lms.create(scope(ALICE), ALICE, {**HOME, "lng": -117.25, "lat": 47.68})
 
     road = RouteResult([(-117.35, 47.60), (-117.25, 47.60)], 5.0, 9.0, "driving")
-    route, danger = await RouteDangerService(lms, FakeRouter(road), FakeHazards()).check(
+    check = FeedRouteCheck(FakeHazards())
+    route, danger = await RouteDangerService(lms, FakeRouter(road), check).check(
         scope(ALICE), ALICE, a.id, b.id
     )
     assert route.mode == "driving" and danger.worst == "none"
 
     for router in (FakeRouter(None), FakeRouter(fail=True)):
-        route, danger = await RouteDangerService(lms, router, FakeHazards()).check(
+        route, danger = await RouteDangerService(lms, router, FeedRouteCheck(FakeHazards())).check(
             scope(ALICE), ALICE, a.id, b.id
         )
         assert route.mode == "straight-line" and route.duration_min is None
         assert danger.crosses_fire and danger.worst == "l3"
 
     with pytest.raises(NotFound):
-        await RouteDangerService(lms, FakeRouter(), FakeHazards()).check(
+        await RouteDangerService(lms, FakeRouter(), FeedRouteCheck(FakeHazards())).check(
             scope(BOB), BOB, a.id, b.id
         )
 
@@ -165,13 +167,14 @@ async def test_route_danger_with_a_layer_down_is_never_clear():
     road = RouteResult([(-117.35, 47.60), (-117.25, 47.60)], 5.0, 9.0, "driving")
 
     # The road misses every hazard, but with zones unreadable we can't call it clear.
-    _, danger = await RouteDangerService(lms, FakeRouter(road), FakeHazards(fail={"evac"})).check(
+    evac_down = FeedRouteCheck(FakeHazards(fail={"evac"}))
+    _, danger = await RouteDangerService(lms, FakeRouter(road), evac_down).check(
         scope(ALICE), ALICE, a.id, b.id
     )
     assert danger.worst == "unknown" and danger.missing_layers == ("evacZones",)
 
     # A danger found in the layers we could read still stands.
-    _, danger = await RouteDangerService(lms, FakeRouter(None), FakeHazards(fail={"evac"})).check(
+    _, danger = await RouteDangerService(lms, FakeRouter(None), evac_down).check(
         scope(ALICE), ALICE, a.id, b.id
     )
     assert danger.crosses_fire and danger.worst == "l3"
