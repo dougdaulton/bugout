@@ -107,7 +107,7 @@ Landmarks = Annotated[LandmarkService, Depends(landmark_service)]
 
 
 def route_danger_service(c: ContainerDep, landmarks: Landmarks) -> RouteDangerService:
-    return RouteDangerService(landmarks, c.router, c.hazards)
+    return RouteDangerService(landmarks, c.router, c.route_check)
 
 
 def invite_service(members: Members, invites: InviteRepo) -> InviteService:
