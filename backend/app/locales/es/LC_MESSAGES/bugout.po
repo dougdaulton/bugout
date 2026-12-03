@@ -19,9 +19,6 @@ msgstr ""
 msgid "bugout.demo.scenario_notice"
 msgstr "Incendio simulado para la demostración. No es real: las zonas y el incendio son inventados."
 
-msgid "bugout.error.access_denied"
-msgstr "Esa cuenta todavía no está en la lista de invitados"
-
 msgid "bugout.error.address_lookup_failed"
 msgstr "No se pudo buscar la dirección: {detail}"
 
@@ -51,6 +48,12 @@ msgstr "No se encontró el punto"
 
 msgid "bugout.error.location_required"
 msgstr "Se necesitan lat/lng"
+
+msgid "bugout.error.not_a_member"
+msgstr "Esta cuenta no es miembro de este Bugout"
+
+msgid "bugout.error.not_invited"
+msgstr "Esta cuenta todavía no está en la lista de invitados"
 
 msgid "bugout.error.update_invalid"
 msgstr "Cambio no válido"

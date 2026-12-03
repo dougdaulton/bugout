@@ -7,16 +7,20 @@ from pathlib import Path
 
 import pytest
 from babel.messages.pofile import read_po
+from sane_core.demo import seed_demo
 from sane_core.i18n import add_catalog, is_machine_translated, translate
 
-from app.adapters.sql.demo_seed import seed_demo
-from app.adapters.standalone.feeds import LogMailer
-from app.adapters.standalone.scenario import ScenarioHazardFeed
+from app.adapters.sane.maps import MapsHazardFeed, bugout_layers, register_layers
 from app.api import create_app
 from app.api.app import LOCALES
+from app.domain.demo import DEMO_SCENARIO_NOTICE, DEMO_SCENARIO_NOTICE_KEY
 
+from . import test_api
 from .fakes import FakeAlerts, FakeGeocoder, FakeRouter
-from .test_api import client, login, make_settings
+from .test_api import client, demo_login, make_settings
+
+# test_api's fixture that points Sane's settings at the test database.
+configure = test_api.configure
 
 pytestmark = pytest.mark.anyio
 
@@ -49,31 +53,31 @@ def test_spanish_and_french_are_marked_as_machine_translated():
 
 def test_the_demo_notice_has_a_string():
     add_catalog(LOCALES, domain="bugout")
-    feed = ScenarioHazardFeed()
-    assert translate(feed.notice_key, "en") == feed.notice
-    assert translate(feed.notice_key, "es") != feed.notice
+    assert translate(DEMO_SCENARIO_NOTICE_KEY, "en") == DEMO_SCENARIO_NOTICE
+    assert translate(DEMO_SCENARIO_NOTICE_KEY, "es") != DEMO_SCENARIO_NOTICE
 
 
 @pytest.fixture
-async def scenario_app(database_url):
-    settings = make_settings(database_url, demo=True)
+async def scenario_app(configure, database_url):
+    """The demo, with its made-up fire served through the maps plugin."""
+    await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    register_layers(bugout_layers(scenario=True))
     app = create_app(
-        settings,
-        hazards=ScenarioHazardFeed(),
+        make_settings(database_url, demo=True),
+        hazards=MapsHazardFeed(notice=DEMO_SCENARIO_NOTICE, notice_key=DEMO_SCENARIO_NOTICE_KEY),
         alerts=FakeAlerts(),
         geocoder=FakeGeocoder(),
         router=FakeRouter(),
-        mailer=LogMailer(),
     )
     async for s in app.state.container.db.session():
-        await seed_demo(s, tenant_id="local", persona_id="default")
+        await seed_demo(s)
     yield app
     await app.state.container.close()
 
 
 async def test_errors_and_the_demo_notice_follow_accept_language(scenario_app):
     async with client(scenario_app) as c:
-        await login(c, "demo")
+        await demo_login(c)
         r = await c.delete("/api/v1/landmarks/nope", headers={"Accept-Language": "es-MX"})
         assert r.status_code == 404 and r.json()["error"] == "not_found"
         assert r.json()["message"] == "No se encontró el punto"
@@ -88,5 +92,5 @@ async def test_errors_and_the_demo_notice_follow_accept_language(scenario_app):
 
         es = (await c.get("/api/v1/map-data", headers={"Accept-Language": "es"})).json()
         en = (await c.get("/api/v1/map-data")).json()
-        assert en["notice"] == ScenarioHazardFeed.notice
+        assert en["notice"] == DEMO_SCENARIO_NOTICE
         assert es["notice"] and es["notice"] != en["notice"]

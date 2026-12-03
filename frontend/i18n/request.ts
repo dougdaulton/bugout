@@ -3,8 +3,9 @@
  * next-intl request config: the locale and messages for each server render.
  * There is no locale in the URL; see `i18n/config.ts` for how it is chosen.
  * Taken from Sane's core/frontend/i18n/request.ts, without the backend's
- * override layer (`/api/v1/i18n/messages`): Bugout's database has no
- * translation_overrides table yet.
+ * override layer (`/api/v1/i18n/messages`, Sane's translation_overrides
+ * table): the screens read the files only for now. The API's error messages
+ * already take those overrides, through sane-core's catalog.
  */
 
 import { cookies, headers } from "next/headers";

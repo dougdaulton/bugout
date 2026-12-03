@@ -18,9 +18,6 @@ msgstr ""
 msgid "bugout.demo.scenario_notice"
 msgstr "Simulated fire for the demo. Not real: zones and fire are made up."
 
-msgid "bugout.error.access_denied"
-msgstr "That account isn't on the invite list yet"
-
 msgid "bugout.error.address_lookup_failed"
 msgstr "Address lookup failed: {detail}"
 
@@ -50,6 +47,12 @@ msgstr "Landmark not found"
 
 msgid "bugout.error.location_required"
 msgstr "lat/lng required"
+
+msgid "bugout.error.not_a_member"
+msgstr "This account isn't a member of this Bugout"
+
+msgid "bugout.error.not_invited"
+msgstr "This account isn't on the invite list yet"
 
 msgid "bugout.error.update_invalid"
 msgstr "Invalid update"

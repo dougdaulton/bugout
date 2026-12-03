@@ -19,9 +19,6 @@ msgstr ""
 msgid "bugout.demo.scenario_notice"
 msgstr "Incendie simulé pour la démonstration. Rien de réel : les zones et l’incendie sont inventés."
 
-msgid "bugout.error.access_denied"
-msgstr "Ce compte ne figure pas encore sur la liste des invités"
-
 msgid "bugout.error.address_lookup_failed"
 msgstr "La recherche d’adresse a échoué : {detail}"
 
@@ -51,6 +48,12 @@ msgstr "Repère introuvable"
 
 msgid "bugout.error.location_required"
 msgstr "lat/lng obligatoires"
+
+msgid "bugout.error.not_a_member"
+msgstr "Ce compte n'est pas membre de ce Bugout"
+
+msgid "bugout.error.not_invited"
+msgstr "Ce compte ne figure pas encore sur la liste des invités"
 
 msgid "bugout.error.update_invalid"
 msgstr "Modification non valide"

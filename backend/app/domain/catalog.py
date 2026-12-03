@@ -1,8 +1,10 @@
 """Static configuration the domain needs: feed URLs, the area of interest,
-evac-layer field names, and the zones of concern.
+evac-layer field names, the map layers' colours and the zones of concern.
 
-Display-only content (kit checklists, hazard blurbs, colours) stays in the web
-layer; this file holds only what server-side logic reads.
+The map layers' colours and the zones of concern are listed only here: the
+screens read them from the API (``/api/v1/map-layers``, ``/api/v1/zones``).
+Other display-only content (kit checklists, hazard blurbs) stays in the web
+layer.
 """
 
 from __future__ import annotations
@@ -52,6 +54,14 @@ SOURCES = {
 EVAC_LEVEL_FIELDS = ("EvacLevel", "EvacStatus", "evaclevel", "Level", "STATUS")
 EVAC_NAME_FIELDS = ("IncidentName", "BoundaryDesc", "NAME", "Name")
 
+# Map colours. Evacuation levels use Spokane's official scheme: Level 1 green,
+# Level 2 yellow, Level 3 red. A zone with no active level is grey.
+EVAC_LEVEL_COLORS: dict[int, str] = {1: "#2e9e3f", 2: "#efc400", 3: "#d7263d"}
+EVAC_LEVEL_LABELS: dict[int, str] = {1: "Level 1 — Ready", 2: "Level 2 — Set", 3: "Level 3 — Go"}
+EVAC_NO_LEVEL_COLOR = "#9aa7b1"
+FIRE_PERIMETER_COLOR = "#b23b3b"
+FIRE_LOCATION_COLOR = "#d7263d"
+
 
 @dataclass(frozen=True)
 class Zone:
@@ -64,8 +74,8 @@ class Zone:
     hazards: tuple[str, ...]
 
 
-# Zones of concern (admin-curated, static for now). The web layer keeps a copy
-# for its zone picker; this one feeds the demo seeder.
+# Zones of concern (admin-curated, static for now). The one list: it feeds the
+# demo seeder and, through /api/v1/zones, the screens' zone pickers.
 ZONES: tuple[Zone, ...] = (
     Zone("spokane", "Spokane", "WA", 47.66, -117.43, 11, ("wildfire",)),
     Zone("san_juan", "San Juan", "PR", 18.47, -66.11, 11, ("hurricane", "flood", "earthquake")),

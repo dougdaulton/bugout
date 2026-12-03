@@ -24,30 +24,25 @@
         "signIn": "Sign in to manage your landmarks and evacuation status.",
         "demo": "Demo instance — explore a fully-populated Bugout with fictional data."
       },
-      "error": {
-        "accessDenied": "That account isn't on the invite list yet.",
-        "rateLimited": "Too many sign-in emails from here. Wait a few minutes and try again.",
-        "verification": "That sign-in link has expired or was already used. Ask for a new one.",
+      "google": "Continue with Google",
+      "noMethod": "No sign-in method is configured. Set AUTH_GOOGLE_ID/SECRET (or RESEND_API_KEY) in the API's environment.",
+      "disclaimer": "Planning aid only — trust Alert Spokane / CodeRed & Watch Duty for life-safety.",
+      "officialMap": "Official SREC evacuation map",
+      "notice": {
+        "notAMember": "That account isn't on the invite list yet.",
+        "oauthCancelled": "Google sign-in was cancelled.",
+        "oauthInvalid": "Google sign-in expired. Please try again.",
+        "oauthRejected": "Google couldn't confirm that account. Please try again.",
+        "accountDeleted": "That account has been deleted.",
         "other": "Sign-in failed. Please try again."
       },
-      "checkEmail": "Check your email for a sign-in link.",
+      "signedInAs": "Signed in as {email}.",
       "demo": {
-        "enterAdmin": "Enter as Admin",
-        "enterMember": "Enter as Member",
-        "logins": "Fictional demo data · logins: <b>demo</b>/<b>demo</b> (admin), <b>user</b>/<b>demo</b> (member)"
-      },
-      "google": "Continue with Google",
-      "email": {
-        "placeholder": "you@example.com",
-        "submit": "Email me a sign-in link"
-      },
-      "noMethod": "No sign-in method is configured. Set AUTH_GOOGLE_ID/SECRET (or RESEND_API_KEY) in your environment.",
-      "disclaimer": "Planning aid only — trust Alert Spokane / CodeRed & Watch Duty for life-safety.",
-      "officialMap": "Official SREC evacuation map"
+        "note": "Fictional demo data · you sign in as the demo group's admin."
+      }
     },
     "verify": {
-      "intro": "Press the button to finish signing in. The link works once.",
-      "submit": "Sign in to Bugout"
+      "intro": "Press the button to finish signing in. The link works once."
     },
     "admin": {
       "title": "Admin · Members",
@@ -56,7 +51,7 @@
         "title": "Pre-approve a member",
         "placeholder": "person@example.com",
         "add": "Add",
-        "help": "They sign in with Google using that exact email. Removing a pending invite revokes access before they've joined."
+        "help": "They sign in with Google or an emailed link at that exact email. Removing a pending invite revokes access before they've joined."
       },
       "pending": {
         "title": "Pending invites ({count, number})",
@@ -301,7 +296,8 @@
         "intro": "Assume these can fail during a shelter-in-place — and how to cope."
       },
       "sources": "Sources",
-      "footer": "Starting checklists, adapted from the sources above — tailor to your household. Planning aid only, not official guidance."
+      "footer": "Starting checklists, adapted from the sources above — tailor to your household. Planning aid only, not official guidance.",
+      "hazards": "Hazards:"
     },
     "status": {
       "l1": {
@@ -473,6 +469,29 @@
         "add": "add failed: {message}",
         "delete": "delete failed: {message}",
         "route": "route check failed: {message}"
+      }
+    },
+    "signIn": {
+      "enterAdmin": "Enter as Admin",
+      "demoNotSeeded": "The demo is being set up. Try again in a minute.",
+      "tooMany": "Too many tries from here. Wait a few minutes and try again.",
+      "failed": "Sign-in failed. Please try again.",
+      "email": {
+        "placeholder": "you@example.com",
+        "submit": "Email me a sign-in link",
+        "invalid": "That doesn't look like an email address.",
+        "sent": "Check your email for a sign-in link."
+      },
+      "verify": {
+        "submit": "Sign in to Bugout",
+        "notInvited": "That email isn't on the invite list yet.",
+        "expired": "That sign-in link has expired or was already used. Ask for a new one."
+      },
+      "twoStep": {
+        "intro": "Enter the code from your authenticator app, or a recovery code.",
+        "placeholder": "123456",
+        "submit": "Continue",
+        "wrongCode": "That code didn't work. Try the current one."
       }
     }
   }

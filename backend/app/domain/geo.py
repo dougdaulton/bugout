@@ -91,13 +91,17 @@ def normalize_level(value: Any) -> Level:
     return _LEVEL_WORDS.get(" ".join(re.findall(r"[a-z]+", s)))
 
 
+def annotate_evac_properties(props: dict[str, Any]) -> dict[str, Any]:
+    """Add ``__level`` (1/2/3/None) and ``__name`` to one evac zone's properties."""
+    props["__level"] = normalize_level(pick_field(props, EVAC_LEVEL_FIELDS))
+    props["__name"] = pick_field(props, EVAC_NAME_FIELDS) or "Evacuation area"
+    return props
+
+
 def annotate_evac(fc: FeatureCollection) -> FeatureCollection:
     """Add ``__level`` (1/2/3/None) and ``__name`` to each evac feature's properties."""
     for f in _features(fc):
-        props = f.get("properties") or {}
-        props["__level"] = normalize_level(pick_field(props, EVAC_LEVEL_FIELDS))
-        props["__name"] = pick_field(props, EVAC_NAME_FIELDS) or "Evacuation area"
-        f["properties"] = props
+        f["properties"] = annotate_evac_properties(f.get("properties") or {})
     return fc
 
 
@@ -145,43 +149,36 @@ def worst_status(hits: Iterable[ZoneHit]) -> ZoneHit:
     return ZoneHit(status=worst, zone_name=zone)
 
 
-def path_danger(
-    coords: list[LngLat], perimeters: FeatureCollection, evac: FeatureCollection
-) -> PathDanger:
-    """Does a path cross a fire perimeter or an active (Level 2/3) evac zone?"""
+def crossed_features(coords: list[LngLat], fc: FeatureCollection) -> list[dict[str, Any]]:
+    """Properties of every feature in ``fc`` that the path touches or passes through."""
     if len(coords) < 2:
-        return PathDanger(crosses_fire=False, active_evac_zones=[], worst="none")
+        return []
     line = LineString(coords)
-
-    crosses_fire = False
-    for f in _features(perimeters):
+    out: list[dict[str, Any]] = []
+    for f in _features(fc):
         geom = _geometry(f)
         if geom is None:
             continue
         try:
             if line.intersects(geom):
-                crosses_fire = True
-                break
+                out.append(f.get("properties") or {})
         except GEOSException:
             continue
+    return out
 
+
+def classify_route(crosses_fire: bool, evac_crossed: Iterable[dict[str, Any]]) -> PathDanger:
+    """The verdict for a path, given whether it crosses a fire perimeter and the
+    (annotated) properties of the evac zones it crosses. Only Level 2/3 count."""
     active: list[str] = []
     worst_level: Level = None
-    for f in _features(evac):
-        props = f.get("properties") or {}
+    for props in evac_crossed:
         lvl = props.get("__level")
         if not lvl or lvl < 2:
             continue  # only Set/Go zones count on a route
-        geom = _geometry(f)
-        if geom is None:
-            continue
-        try:
-            if line.intersects(geom):
-                active.append(props.get("__name") or "zone")
-                if worst_level is None or lvl > worst_level:
-                    worst_level = lvl
-        except GEOSException:
-            continue
+        active.append(props.get("__name") or "zone")
+        if worst_level is None or lvl > worst_level:
+            worst_level = lvl
 
     if crosses_fire or worst_level == 3:
         worst: ZoneStatus = "l3"
@@ -190,6 +187,17 @@ def path_danger(
     else:
         worst = "none"
     return PathDanger(crosses_fire=crosses_fire, active_evac_zones=active, worst=worst)
+
+
+def path_danger(
+    coords: list[LngLat], perimeters: FeatureCollection, evac: FeatureCollection
+) -> PathDanger:
+    """Does a path cross a fire perimeter or an active (Level 2/3) evac zone?"""
+    if len(coords) < 2:
+        return PathDanger(crosses_fire=False, active_evac_zones=[], worst="none")
+    return classify_route(
+        bool(crossed_features(coords, perimeters)), crossed_features(coords, evac)
+    )
 
 
 def haversine_miles(a: LngLat, b: LngLat) -> float:

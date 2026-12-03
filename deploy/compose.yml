@@ -4,7 +4,7 @@
 # Native dev uses compose.dev.yml (Postgres only); see ../scripts/dev.sh.
 #
 # Secrets are never written here. Compose passes the variables listed without
-# values (AUTH_SECRET, ...) through from its own environment, which
+# values (OWNER_EMAIL, ...) through from its own environment, which
 # ../scripts/with-secrets.sh fills from wherever ../.env points (see
 # ../.env.example): the file itself, or 1Password via op run.
 #
@@ -15,8 +15,11 @@
 
 x-backend-env: &backend-env
   DATABASE_URL: postgresql://${POSTGRES_USER:-bugout}:${POSTGRES_PASSWORD:-bugout}@db:5432/${POSTGRES_DB:-bugout}
+  # Bugout's names; the API fills sane-core's sign-in settings from them
+  # (backend/app/sane_env.py): AUTH_URL gives APP_BASE_URL and ALLOWED_ORIGINS,
+  # OWNER_EMAIL + ALLOWED_EMAILS the sign-up allowlist, AUTH_GOOGLE_* the
+  # Google client, RESEND_API_KEY the emailed sign-in link.
   AUTH_URL: ${AUTH_URL:-http://localhost:3000}
-  AUTH_SECRET:
   OWNER_EMAIL:
   ALLOWED_EMAILS:
   AUTH_GOOGLE_ID:
@@ -31,8 +34,6 @@ x-backend-env: &backend-env
   ENV: ${ENV:-production}
   SECRET_KEY:
   CONNECTIONS_MASTER_KEY:
-  ALLOWED_ORIGINS: ${AUTH_URL:-http://localhost:3000}
-  APP_BASE_URL: ${AUTH_URL:-http://localhost:3000}
 
 x-backend-image: &backend-image
   image: ${BACKEND_IMAGE:-bugout-backend:local}
@@ -62,7 +63,9 @@ services:
   # One-shot: applies migrations, then exits. The backend waits for it.
   migrate:
     <<: *backend-image
-    command: ["alembic", "upgrade", "head"]
+    # Sane's track (the sane schema), then Bugout's (alembic.ini here, the bugout
+    # schema). app.cli is Sane's CLI reading Bugout's setting names.
+    command: ["python", "-m", "app.cli", "db", "upgrade"]
     environment: *backend-env
     restart: "no"
     depends_on:

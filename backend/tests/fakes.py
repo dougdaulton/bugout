@@ -14,7 +14,7 @@ from app.domain.models import (
     Landmark,
     LandmarkDraft,
     Member,
-    Principal,
+    Membership,
     Role,
     RouteResult,
     Scope,
@@ -185,39 +185,57 @@ class MemoryLandmarks:
 
 
 class MemoryMembers:
+    """Bugout's group: memberships plus the accounts' emails and names."""
+
     def __init__(self) -> None:
-        self.rows: dict[str, Principal] = {}
+        self.rows: dict[str, tuple[Membership, Member]] = {}
+        self.accounts: dict[str, tuple[str | None, str | None]] = {}
 
-    async def get(self, user_id: str) -> Principal | None:
-        return self.rows.get(user_id)
+    def know(self, user_id: str, email: str | None, name: str | None = None) -> None:
+        """Record an account (Sane's users table, in the real thing)."""
+        self.accounts[user_id] = (email, name)
 
-    async def find_by_email(self, email: str) -> Principal | None:
-        return next((p for p in self.rows.values() if p.email == email), None)
+    async def membership(self, user_id: str) -> Membership | None:
+        hit = self.rows.get(user_id)
+        return hit[0] if hit else None
 
-    async def create(
-        self, *, email: str, name: str | None, image: str | None, role: Role
-    ) -> Principal:
-        p = Principal(id=str(uuid.uuid4()), email=email, name=name, image=image, role=role)
-        self.rows[p.id] = p
-        return p
+    async def add(self, user_id: str, role: Role, *, invited_by: str | None = None) -> None:
+        email, name = self.accounts.get(user_id, (None, None))
+        self.rows[user_id] = (
+            Membership(role=role, status="approved"),
+            Member(id=user_id, email=email, name=name, role=role),
+        )
+
+    def remove(self, user_id: str) -> None:
+        m, member = self.rows[user_id]
+        self.rows[user_id] = (Membership(role=m.role, status="removed"), member)
+
+    def _approved(self) -> list[Member]:
+        return [mb for m, mb in self.rows.values() if m.status == "approved"]
+
+    async def find_by_email(self, email: str) -> Member | None:
+        return next((m for m in self._approved() if m.email == email), None)
 
     async def list_members(self) -> list[Member]:
-        return [
-            Member(id=p.id, email=p.email, name=p.name, role=p.role) for p in self.rows.values()
-        ]
+        return self._approved()
 
 
 class MemoryInvites:
     def __init__(self) -> None:
         self.rows: dict[str, Invite] = {}
+        self.claimed: dict[str, str] = {}  # invite id -> user id
 
-    async def find_pending(self, email: str) -> Invite | None:
-        return next(
-            (i for i in self.rows.values() if i.email == email and i.accepted_at is None), None
-        )
+    def _open(self) -> list[Invite]:
+        return [i for i in self.rows.values() if i.id not in self.claimed]
+
+    async def claim(self, email: str, user_id: str) -> Invite | None:
+        inv = next((i for i in reversed(self._open()) if i.email == email), None)
+        if inv is not None:
+            self.claimed[inv.id] = user_id
+        return inv
 
     async def exists(self, email: str) -> bool:
-        return any(i.email == email for i in self.rows.values())
+        return any(i.email == email for i in self._open())
 
     async def add(self, *, email: str, invited_by: str) -> Invite:
         inv = Invite(id=str(uuid.uuid4()), email=email, invited_by=invited_by)
@@ -227,10 +245,5 @@ class MemoryInvites:
     async def remove(self, invite_id: str) -> None:
         self.rows.pop(invite_id, None)
 
-    async def accept(self, invite_id: str, user_id: str) -> None:
-        inv = self.rows[invite_id]
-        inv.accepted_at = datetime.now(UTC)
-        inv.accepted_by_user_id = user_id
-
-    async def list_all(self) -> list[Invite]:
-        return list(self.rows.values())
+    async def list_open(self) -> list[Invite]:
+        return self._open()
