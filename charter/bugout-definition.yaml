@@ -1,0 +1,49 @@
+# FILE: bugout-definition.yaml
+# VERSION: 0.6 (stack -> Sane app profile; constitution 2.0.0)
+# STATUS: RATIFIED 2026-07-05 (owner, decisions bugout/1); re-derived to v2.5.0 2026-07-06
+# CHANGELOG:
+#   0.6 (2026-12-03) -- Owner-approved constitution amendment 2.0.0: Bugout's logic moved into
+#       a Python API with Next.js screens only (Sane App Dev Standard). stack next-frontend ->
+#       mixed (python-service backend + next-frontend, the Sane app profile); DEV-1 retired.
+#       DEV-2 reversed: a per-repo test suite runs in CI (no definition variable changes).
+#   0.5 (2026-07-19) -- Re-pinned derived_from v2.5.0 -> v3.0.0 (coordinated fleet re-derive,
+#       §0.3/P96; standing plan Docket tortu-brain/25). Canon v3.0.0 is the structural MAJOR:
+#       every principle renumbered to the §<chapter>.<n> scheme; the bijective concordance
+#       (tortu-brain core/core-constitution-concordance.yaml) resolves every former P-ref, and
+#       Former-P aliases are permanent. Normative delta vs the prior pin is governance-additive;
+#       no variable values changed. Conformance pass recorded in bugout-constitution.md 0.4.
+#   0.4 (2026-07-06) -- Re-derived to canon v2.5.0 (P96 drift-guard). derived_from -> v2.5.0.
+#       Additive delta: P97 three-metric observability, P98 agent-repo ownership (owner_agent
+#       already present, now ratified), P99 Waterfall Gate; P80 replaced (comms engine); new
+#       core-method.md + core-observability.md inherited. No existing variable values changed.
+#   0.3 (2026-07-05) -- Owner rulings applied: data_classification -> sensitive; DEV-2 test
+#       posture migrates to tortu-mcp repo-tools (blessed command profile pending); DEV-3
+#       accessibility AAA required; compliance targets deferred; shipped work grandfathered.
+#   0.2 (2026-07-05) -- Charter narrative authored at .specify/memory/constitution.md.
+#       Recorded stack deviation (Auth.js/no-backend, interim pre-sane-migration) and
+#       test-posture deviation (repo-tools) in the constitution. Flagged data_classification
+#       and compliance.product_org as owner decisions (see comments). Values unchanged.
+#   0.1 (2026-07-04) -- Scaffolded. Validated against tortu-brain core-definition.yaml (schema 2.0).
+
+schema_version: "2.0"
+project_name: bugout
+owner_agent: bugout                 # P98 (v2.5.0, ratified) -- agent-repo ownership; self-owned
+derived_from: v3.0.0            # tortu-brain canon, pinned git tag
+
+design_review: required
+release_certification: required            # P82 -- every repo, day one
+compliance_targets:                        # P81 vetting gate
+  # ⚠️ OPEN (decisions bugout/1): app holds users' home + family locations and emails and MAY
+  # include families with minors -> GDPR/CCPA/COPPA-style considerations plausibly apply.
+  # Left [none] pending ruling.
+  product_org: [none]
+  repo_release: [OpenSSF, CodeQL, secrets-scanning]   # declared targets; CI wiring is a follow-up
+  infra_supply: [none]                     # -> Sane base baseline on the planned sane-core migration
+delivery: manual
+autonomy_default: partial
+stack: mixed                # python-service backend (FastAPI, owns logic + session) + next-frontend
+                            # screens: the Sane app profile. DEV-1 retired 2026-12-02 (constitution 2.0.0).
+spec_kit: required          # P95 -- GitHub Spec Kit workflow in-repo (.specify/)
+data_classification: sensitive   # RULED (bugout/1, 2026-07-05): precise home coordinates of
+                                 # families, possibly minors. Privacy targets deferred (product_org).
+platforms: [claude]

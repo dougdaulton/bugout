@@ -1,0 +1,66 @@
+{
+  "about": "Labeled cases for Bugout's geospatial core. All geometry is fictional. Each label is what a person reading the official map would expect. Coordinates are [lng, lat].",
+  "layers": {
+    "evac": [
+      {"name": "Zone L3", "level": "03", "poly": [[[-117.53, 47.655], [-117.47, 47.655], [-117.47, 47.705], [-117.53, 47.705], [-117.53, 47.655]]]},
+      {"name": "Zone L2", "level": "02", "poly": [[[-117.47, 47.655], [-117.44, 47.655], [-117.44, 47.705], [-117.47, 47.705], [-117.47, 47.655]]]},
+      {"name": "Zone L1", "level": "01", "poly": [[[-117.44, 47.650], [-117.41, 47.650], [-117.41, 47.705], [-117.44, 47.705], [-117.44, 47.650]]]},
+      {"name": "Overlap L1", "level": "Level 1 - Ready", "poly": [[[-117.50, 47.60], [-117.45, 47.60], [-117.45, 47.64], [-117.50, 47.64], [-117.50, 47.60]]]},
+      {"name": "Overlap L2", "level": "Level 2 - Set", "poly": [[[-117.48, 47.61], [-117.46, 47.61], [-117.46, 47.63], [-117.48, 47.63], [-117.48, 47.61]]]},
+      {"name": "Donut L2", "level": "02", "poly": [[[-117.30, 47.60], [-117.20, 47.60], [-117.20, 47.70], [-117.30, 47.70], [-117.30, 47.60]], [[-117.27, 47.63], [-117.23, 47.63], [-117.23, 47.67], [-117.27, 47.67], [-117.27, 47.63]]]},
+      {"name": "Two islands L3", "level": "03", "multi": [[[[-117.10, 47.60], [-117.08, 47.60], [-117.08, 47.62], [-117.10, 47.62], [-117.10, 47.60]]], [[[-117.05, 47.60], [-117.03, 47.60], [-117.03, 47.62], [-117.05, 47.62], [-117.05, 47.60]]]]},
+      {"name": "All clear", "level": "100", "poly": [[[-117.60, 47.80], [-117.55, 47.80], [-117.55, 47.85], [-117.60, 47.85], [-117.60, 47.80]]]},
+      {"name": "Pre plan", "level": "800", "poly": [[[-117.70, 47.80], [-117.65, 47.80], [-117.65, 47.85], [-117.70, 47.85], [-117.70, 47.80]]]}
+    ],
+    "fire": [
+      [[[-117.52, 47.670], [-117.505, 47.665], [-117.49, 47.672], [-117.488, 47.688], [-117.505, 47.695], [-117.52, 47.685], [-117.52, 47.670]]]
+    ]
+  },
+  "points": [
+    {"id": "p01", "what": "middle of a Level 3 zone", "at": [-117.50, 47.68], "expect": "l3"},
+    {"id": "p02", "what": "middle of a Level 2 zone", "at": [-117.455, 47.68], "expect": "l2"},
+    {"id": "p03", "what": "middle of a Level 1 zone", "at": [-117.425, 47.68], "expect": "l1"},
+    {"id": "p04", "what": "on the shared edge of L3 and L2 (worst wins)", "at": [-117.47, 47.68], "expect": "l3"},
+    {"id": "p05", "what": "exactly on a zone's outer corner", "at": [-117.41, 47.705], "expect": "l1"},
+    {"id": "p06", "what": "just outside every zone", "at": [-117.40, 47.68], "expect": "none"},
+    {"id": "p07", "what": "far away in the county", "at": [-117.00, 47.90], "expect": "none"},
+    {"id": "p08", "what": "inside two overlapping zones (L1 and L2)", "at": [-117.47, 47.62], "expect": "l2"},
+    {"id": "p09", "what": "in the outer L1 zone only", "at": [-117.49, 47.62], "expect": "l1"},
+    {"id": "p10", "what": "in the ring of a zone with a hole", "at": [-117.29, 47.65], "expect": "l2"},
+    {"id": "p11", "what": "inside the hole of that zone", "at": [-117.25, 47.65], "expect": "none"},
+    {"id": "p12", "what": "first island of a two-part zone", "at": [-117.09, 47.61], "expect": "l3"},
+    {"id": "p13", "what": "second island of a two-part zone", "at": [-117.04, 47.61], "expect": "l3"},
+    {"id": "p14", "what": "the gap between the two islands", "at": [-117.065, 47.61], "expect": "none"},
+    {"id": "p15", "what": "a zone marked All Clear (code 100)", "at": [-117.575, 47.825], "expect": "none"},
+    {"id": "p16", "what": "a pre-plan zone that isn't active (code 800)", "at": [-117.675, 47.825], "expect": "none"}
+  ],
+  "levels": [
+    {"id": "v01", "raw": "01", "expect": 1},
+    {"id": "v02", "raw": "02", "expect": 2},
+    {"id": "v03", "raw": "03", "expect": 3},
+    {"id": "v04", "raw": 3, "expect": 3},
+    {"id": "v05", "raw": "Level 3 - Go", "expect": 3},
+    {"id": "v06", "raw": "LEVEL 2 (SET)", "expect": 2},
+    {"id": "v07", "raw": "Ready", "expect": 1},
+    {"id": "v08", "raw": "100", "expect": null},
+    {"id": "v09", "raw": "800", "expect": null},
+    {"id": "v10", "raw": "04", "expect": null},
+    {"id": "v11", "raw": "999", "expect": null},
+    {"id": "v12", "raw": "", "expect": null},
+    {"id": "v13", "raw": null, "expect": null},
+    {"id": "v14", "raw": "Ongoing monitoring", "expect": null},
+    {"id": "v15", "raw": "Order lifted, residents may go home", "expect": null},
+    {"id": "v16", "raw": "Reset to normal", "expect": null},
+    {"id": "v17", "raw": "Already lifted", "expect": null},
+    {"id": "v18", "raw": "Go Now", "expect": 3}
+  ],
+  "routes": [
+    {"id": "r01", "what": "straight through the fire", "path": [[-117.53, 47.68], [-117.48, 47.68]], "expect": {"fire": true, "worst": "l3"}},
+    {"id": "r02", "what": "through Level 2 only, clear of the fire", "path": [[-117.455, 47.66], [-117.455, 47.70]], "expect": {"fire": false, "worst": "l2"}},
+    {"id": "r03", "what": "through Level 1 only (doesn't count on a route)", "path": [[-117.425, 47.66], [-117.425, 47.70]], "expect": {"fire": false, "worst": "none"}},
+    {"id": "r04", "what": "well clear of everything", "path": [[-117.00, 47.90], [-116.95, 47.95]], "expect": {"fire": false, "worst": "none"}},
+    {"id": "r05", "what": "runs along a zone edge and touches a Level 3 corner", "path": [[-117.47, 47.705], [-117.44, 47.705]], "expect": {"fire": false, "worst": "l3"}},
+    {"id": "r06", "what": "crosses the hole of a ring zone, through the ring", "path": [[-117.31, 47.65], [-117.19, 47.65]], "expect": {"fire": false, "worst": "l2"}},
+    {"id": "r07", "what": "stays inside the hole of a ring zone", "path": [[-117.26, 47.64], [-117.24, 47.66]], "expect": {"fire": false, "worst": "none"}}
+  ]
+}

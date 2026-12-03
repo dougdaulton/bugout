@@ -1,0 +1,15 @@
+# next
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
+# misc
+npm-debug.log*
+.vercel

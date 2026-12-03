@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand — deep maroon / burgundy (distinct from the icon's bright red) */
+  --color-brand-50: #f9ebed;
+  --color-brand-100: #efd0d5;
+  --color-brand-500: #9e2d3c;
+  --color-brand-600: #7b1c2b;
+  --color-brand-700: #581320;
+
+  /* Secondary accent — amber/gold, from the icon's beacon */
+  --color-accent-400: #f2c744;
+  --color-accent-500: #e8821e;
+  --color-accent-600: #b8650f;
+
+  /* Evacuation level palette */
+  --color-evac-green: #2e8b57;  /* in a zone, no active order ("green-lit") */
+  --color-evac-l1: #f2c744;     /* Level 1 — Ready */
+  --color-evac-l2: #e8821e;     /* Level 2 — Set */
+  --color-evac-l3: #d7263d;     /* Level 3 — Go */
+  --color-evac-none: #9aa7b1;   /* not in any mapped zone */
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-gray-50 text-gray-900 antialiased;
+}
+
+/* Leaflet needs an explicit height on its container. */
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+  background: #e9eef2;
+}

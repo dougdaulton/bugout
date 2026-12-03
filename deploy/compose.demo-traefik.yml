@@ -1,0 +1,30 @@
+# demo.bugout.report on a droplet that still runs Traefik (it owns 80/443 and
+# ACME). Use this in place of compose.demo-edge.yml until the droplet moves to
+# the shared Caddy, then delete it. From this folder:
+#   docker compose -f compose.yml -f compose.demo.yml -f compose.demo-traefik.yml up -d
+# Its router is "bugoutdemo", distinct from production's "bugout".
+
+services:
+  migrate:
+    environment:
+      AUTH_URL: https://${DEMO_SITE_ADDRESS:-demo.bugout.report}
+  backend:
+    environment:
+      AUTH_URL: https://${DEMO_SITE_ADDRESS:-demo.bugout.report}
+  frontend:
+    ports: !reset []
+    networks:
+      - default
+      - traefik
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik
+      traefik.http.routers.bugoutdemo.entrypoints: websecure
+      traefik.http.routers.bugoutdemo.rule: Host(`${DEMO_SITE_ADDRESS:-demo.bugout.report}`)
+      traefik.http.routers.bugoutdemo.tls.certresolver: myresolver
+      traefik.http.services.bugoutdemo.loadbalancer.server.port: "3000"
+
+networks:
+  traefik:
+    external: true
+    name: traefik
