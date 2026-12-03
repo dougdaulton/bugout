@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 type AdminOverview = {
   ownerEmail: string | null;
+  signupOpen: boolean;
   pendingInvites: { id: string; email: string; createdAt: string | null }[];
   members: {
     id: string;
@@ -91,7 +92,7 @@ export default async function AdminPage() {
       <header className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-brand-700">{t("admin.title")}</h1>
-          <p className="text-sm text-gray-500">{t("admin.intro")}</p>
+          <p className="text-sm text-gray-500">{t(overview.signupOpen ? "admin.introOpen" : "admin.intro")}</p>
         </div>
         <Link
           href="/map"
@@ -190,7 +191,9 @@ export default async function AdminPage() {
           {overview.ownerEmail
             ? t("admin.members.ownerWithEmail", { email: overview.ownerEmail })
             : t("admin.members.owner")}{" "}
-          {t.rich("admin.members.allowedEmails", { code: (chunks) => <code>{chunks}</code> })}
+          {overview.signupOpen
+            ? t.rich("admin.members.signupOpen", { code: (chunks) => <code>{chunks}</code> })
+            : t.rich("admin.members.allowedEmails", { code: (chunks) => <code>{chunks}</code> })}
         </p>
       </section>
 

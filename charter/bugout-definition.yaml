@@ -1,7 +1,10 @@
 # FILE: bugout-definition.yaml
-# VERSION: 0.6 (stack -> Sane app profile; constitution 2.0.0)
+# VERSION: 0.7 (Principle IV: open sign-up; constitution 3.0.0)
 # STATUS: RATIFIED 2026-07-05 (owner, decisions bugout/1); re-derived to v2.5.0 2026-07-06
 # CHANGELOG:
+#   0.7 (2026-12-03) -- Owner-decided constitution amendment 3.0.0: Principle IV redefined from
+#       invite-only to open sign-up with a proved email (SIGNUP=open default; SIGNUP=invite keeps
+#       the old gate). No definition variable changes.
 #   0.6 (2026-12-03) -- Owner-approved constitution amendment 2.0.0: Bugout's logic moved into
 #       a Python API with Next.js screens only (Sane App Dev Standard). stack next-frontend ->
 #       mixed (python-service backend + next-frontend, the Sane app profile); DEV-1 retired.

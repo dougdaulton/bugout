@@ -246,6 +246,25 @@ async def test_removed_member_needs_a_new_invite():
     assert (await access.join(account(members, "f", "f@x.io"))).role == "member"
 
 
+async def test_open_signup_admits_any_proved_email():
+    members, invites = MemoryMembers(), MemoryInvites()
+    policy = AccessPolicy(owner_email="owner@example.com", open_signup=True)
+    access = AccessService(members, invites, policy)
+    assert (await access.join(account(members, "owner", "owner@example.com"))).is_admin
+    assert (await access.join(account(members, "anna", "anna@example.com"))).role == "member"
+    # Open sign-up still wants a proved email.
+    with pytest.raises(NotAMember):
+        await access.join(account(members, "fake", "fake@example.com", verified=False))
+    # Someone removed needs a new invite, open sign-up or not; the owner comes back.
+    members.remove("anna")
+    members.remove("owner")
+    with pytest.raises(NotAMember):
+        await access.join(account(members, "anna", "anna@example.com"))
+    assert (await access.join(account(members, "owner", "owner@example.com"))).is_admin
+    await invites.add(email="anna@example.com", invited_by="owner")
+    assert (await access.join(account(members, "anna", "anna@example.com"))).role == "member"
+
+
 async def test_invite_admin_only_and_dedupe():
     members, invites = MemoryMembers(), MemoryInvites()
     svc = InviteService(members, invites)

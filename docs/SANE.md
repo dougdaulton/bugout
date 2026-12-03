@@ -28,8 +28,11 @@ the browser smoke tests too.
   isn't a member gets 403 `not_a_member`.
 - **Joining:** on a first visit with a proved email, an account joins Bugout's
   group when its address holds an open invite (with the invite's role), or is
-  `OWNER_EMAIL` (as admin) or on `ALLOWED_EMAILS` (as member). Someone removed
-  from the group needs a new invite; the owner can always come back.
+  `OWNER_EMAIL` (as admin), or, with open sign-up (`SIGNUP=open`, the default),
+  as a member; with `SIGNUP=invite`, only if it is on `ALLOWED_EMAILS`. Only a
+  proved email joins: Google refuses an unverified one, the emailed link proves
+  the inbox, and passwords are off. Someone removed from the group needs a new
+  invite, open sign-up or not; the owner can always come back.
 - **Invites** are Sane group invites (`sane.invites`) made by Bugout's
   `/api/v1/admin` routes over Sane's `create_invite`/`revoke_invite`, valid 365
   days (`INVITE_TTL_DAYS`). Nothing is emailed: Sane's sign-up gate lets an
@@ -69,7 +72,8 @@ reads the same names.
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | `AUTH_GOOGLE_CLIENT_ID` / `_SECRET`; `AUTH_GOOGLE_ENABLED` when both are set and not `DEMO` |
 | `RESEND_API_KEY` | `AUTH_MAGIC_LINK_ENABLED`, `MAGIC_LINK_PROVIDER=resend` (Sane reads the key itself, same name); without it the link is logged (`console`) outside production and off in production |
 | `OPENROUTESERVICE_API_KEY` | seeds the `openrouteservice` Connection on first start (below) |
-| `OWNER_EMAIL`, `ALLOWED_EMAILS` | `SIGNUP_MODE=allowlist`, `SIGNUP_ALLOWED_EMAILS`; with neither, `SIGNUP_MODE=invite_only` |
+| `SIGNUP` (`open` by default) | `SIGNUP_MODE=open` |
+| `SIGNUP=invite` with `OWNER_EMAIL`, `ALLOWED_EMAILS` | `SIGNUP_MODE=allowlist`, `SIGNUP_ALLOWED_EMAILS`; with neither, `SIGNUP_MODE=invite_only` |
 | (fixed) | `AUTH_PASSWORD_ENABLED=false`, `AUTH_MICROSOFT_ENABLED=false`, `SESSION_EXPIRE_HOURS=720`, `EMAIL_FROM`, `JOBS_MODULES`, `APP_ID=bugout` |
 
 `AUTH_SECRET` is gone. Sane's own `SECRET_KEY` and `CONNECTIONS_MASTER_KEY`
