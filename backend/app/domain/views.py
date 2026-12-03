@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from .catalog import Zone
 from .models import (
     AlertSummary,
     FeatureCollection,
@@ -106,6 +107,22 @@ def alerts_view(
     if error:
         body["error"] = error
     return body
+
+
+def zones_view(zones: tuple[Zone, ...]) -> list[dict[str, Any]]:
+    """The zones of concern, for the screens' zone pickers (hazards most relevant first)."""
+    return [
+        {
+            "id": z.id,
+            "label": z.label,
+            "region": z.region,
+            "lat": z.lat,
+            "lng": z.lng,
+            "zoom": z.zoom,
+            "hazards": list(z.hazards),
+        }
+        for z in zones
+    ]
 
 
 def geo_view(c: GeoCandidate) -> dict[str, Any]:

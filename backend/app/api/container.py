@@ -9,18 +9,19 @@ from sane_core.config import Settings as SaneSettings
 from sane_core.config import get_settings as sane_settings
 from sane_core.demo import DEMO_GROUP_SLUG
 
+from ..adapters.sane.maps import MapsHazardFeed, bugout_layers, register_layers
 from ..adapters.sql.database import Database
 from ..adapters.sql.groups import ensure_group, find_group
 from ..adapters.standalone.feeds import (
-    ArcGisHazardFeed,
     NominatimGeocoder,
     NwsAlertFeed,
     OpenRouteServiceRouter,
 )
-from ..adapters.standalone.scenario import ScenarioHazardFeed
 from ..config import Settings
 from ..domain.access import AccessPolicy
-from ..domain.ports import AlertFeed, Geocoder, HazardFeed, Router
+from ..domain.demo import DEMO_SCENARIO_NOTICE
+from ..domain.hazards import FeedRouteCheck
+from ..domain.ports import AlertFeed, Geocoder, HazardFeed, RouteCheck, Router
 
 
 def access_policy(settings: Settings, sane: SaneSettings) -> AccessPolicy:
@@ -39,6 +40,7 @@ class Container:
     db: Database
     http: httpx.AsyncClient
     hazards: HazardFeed
+    route_check: RouteCheck
     alerts: AlertFeed
     geocoder: Geocoder
     router: Router
@@ -57,21 +59,28 @@ class Container:
                 if nws_ua.endswith(")")
                 else f"{nws_ua} ({settings.contact_email})"
             )
+        # The fire and evac layers live on Sane's maps plugin: live feeds, or the
+        # demo's made-up fire served through the same plugin.
+        scenario = settings.demo and settings.demo_scenario
+        register_layers(
+            bugout_layers(scenario=scenario, refresh_seconds=settings.feed_cache_seconds)
+        )
+        maps = MapsHazardFeed(notice=DEMO_SCENARIO_NOTICE if scenario else None)
         parts: dict[str, object] = dict(
             settings=settings,
             db=Database(settings.database_url),
             http=http,
-            hazards=(
-                ScenarioHazardFeed()
-                if settings.demo and settings.demo_scenario
-                else ArcGisHazardFeed(http, settings.feed_cache_seconds)
-            ),
+            hazards=maps,
+            route_check=maps,
             alerts=NwsAlertFeed(http, nws_ua),
             geocoder=NominatimGeocoder(http, settings.http_user_agent),
             router=OpenRouteServiceRouter(http, settings.openrouteservice_api_key),
             policy=access_policy(settings, sane_settings()),
         )
         parts.update(overrides)
+        if "hazards" in overrides and "route_check" not in overrides:
+            # A swapped-in feed (tests) is checked with the domain's own geometry.
+            parts["route_check"] = FeedRouteCheck(overrides["hazards"])  # type: ignore[arg-type]
         return cls(**parts)  # type: ignore[arg-type]
 
     async def group_id(self) -> str:

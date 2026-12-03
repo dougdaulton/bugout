@@ -8,6 +8,9 @@ dependencies = [
     # The substrate pin. Bump it together with the tag in [tool.uv.sources]
     # and sane_core_version in [tool.sane]; sane-cli never bumps it.
     "sane-core==1.1.0a1",
+    # Sane's maps plugin, from the same release tag as sane-core. Pinned again
+    # in [tool.sane.plugins]: the plugin host loads only pinned plugins.
+    "sane-plugin-maps==0.1.0",
     "fastapi>=0.121",
     "uvicorn[standard]>=0.30",
     "sqlalchemy[asyncio]>=2.0.30",
@@ -36,6 +39,7 @@ required-version = "==0.11.32"
 # step; this source line keeps working as is.
 [tool.uv.sources]
 sane-core = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a1", subdirectory = "core/backend" }
+sane-plugin-maps = { git = "https://github.com/tortu-ai/sane.git", tag = "core/v1.1.0a1", subdirectory = "plugins/maps" }
 
 [build-system]
 requires = ["hatchling"]
@@ -63,3 +67,8 @@ sane_core_version = "1.1.0a1"
 app_prefix = "bugout"
 # The hostname this app serves (Sane App Dev Standard, section 1).
 production_hostname = "bugout.report"
+
+# Plugins this app turns on (Sane's plugin host loads only what is pinned here,
+# at exactly this version). Bump together with the dependency above.
+[tool.sane.plugins]
+"sane-plugin-maps" = "0.1.0"

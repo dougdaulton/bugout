@@ -129,6 +129,7 @@ rewriting logic. The Next.js screens only call the API.
 | Ports | `domain/ports.py` | domain | unchanged; Sane adapters implement them |
 | View models | `domain/views.py` | domain | feed Sane page blocks instead of React props |
 | SQL adapter | `adapters/sql/` | SQLAlchemy + sane-core | tables in the `bugout` schema, on Sane's mixins |
+| Maps adapter | `adapters/sane/maps.py` | sane-plugin-maps | done: fire and evac layers on Sane's maps plugin |
 | Feed adapter | `adapters/standalone/` | httpx | ORS key and Resend become managed Connections |
 | HTTP | `api/` | FastAPI | routers mount under the plugin's prefix |
 
@@ -166,8 +167,51 @@ envelope was copied before sane-core was a dependency (see `backend/NOTICE`).
   `scripts/`).
 - **Admin routes** are Bugout's (`/api/v1/admin`), over Sane's group service
   functions, rather than Sane's `/api/v1/groups` routes (no two-step check).
-- **Zones of concern** are listed twice: `domain/catalog.py` (seeder) and
-  `lib/hazards/zones.ts` (zone picker).
+- **Map layers** are served from Bugout's own routes (`/api/v1/map-layers`,
+  `/api/v1/map-data`), not the maps plugin's `/api/v1/plugins/maps/*`: Bugout's
+  add the evac level and check Bugout membership.
+
+## Maps: the fire and evacuation layers on Sane's maps plugin
+
+Bugout installs `sane-plugin-maps` 0.1.0 from the same Sane release tag as
+sane-core (`backend/pyproject.toml`: the dependency, its `[tool.uv.sources]`
+line, and the pin in `[tool.sane.plugins]`, which is what makes Sane's plugin
+host load it; bump all three together). `SANE_PLUGINS_DISABLED=maps` would
+switch the plugin's own routes off, but Bugout's layers still need the package.
+
+`adapters/sane/maps.py` registers three layers at startup: `evac-zones` (the
+SREC ArcGIS layer), `fire-perimeters` and `fire-locations` (NIFC WFIGS, limited
+to the Spokane box), or, in the demo, the made-up fire as inline layers. The
+plugin fetches each feed through sane-core's outbound URL guard, caches it per
+layer (`FEED_CACHE_SECONDS`, default 60), and keeps serving the last good copy
+when a fetch fails. `MapsHazardFeed` implements the domain's `HazardFeed` and
+`RouteCheck` ports on that cache: the safe-route check runs on the plugin's
+indexed `route_check`, and the domain only decides what a crossing means
+(Level 2/3 zones and any fire perimeter count). The domain keeps its own
+geometry for the labelled eval and for test doubles (`FeedRouteCheck`).
+
+The zone colours (Level 1 green, 2 yellow, 3 red) are the evac layer's style
+and legend, set once in `domain/catalog.py`; the screens read them, the base
+map tiles (`MAPS_TILE_URL`) and the zones of concern from
+`/api/v1/map-layers` and `/api/v1/zones`. Each list now exists once.
+
+What the plugin doesn't cover yet, kept in Bugout's adapter:
+
+- **No per-layer transform.** The evac level and name are worked out by the
+  domain (`geo.annotate_evac`) on the way out of the cache, so the plugin's own
+  GeoJSON route serves the raw feed, without `__level`.
+- **No spatial filter on `ArcGISSource`.** The fire layers read a prebuilt
+  ArcGIS query URL with the Spokane box as a `GeoJSONUrlSource`, so they aren't
+  paged (the box keeps them small).
+- **No staleness limit.** The plugin serves the last good copy for as long as
+  fetches fail; Bugout treats a layer as unreadable once its fetches have
+  failed for 15 minutes, so an old copy is never graded as current.
+- **No public index accessor.** The route check uses the cache entry's
+  per-fetch `index` slot, as the plugin's own routes do.
+- **No stroke colour** in `StyleHints`, and **no frontend package**: the
+  screens keep Leaflet and turn the style hints into Leaflet options
+  (`frontend/lib/maps/style.ts`) instead of using the plugin's `<MapView>`.
+- **No app User-Agent** for feed requests: the plugin sends its own.
 
 ## What a migration looks like
 
