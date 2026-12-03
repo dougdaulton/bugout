@@ -230,6 +230,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "python-multipart" },
     { name = "sane-core" },
+    { name = "sane-plugin-costs" },
     { name = "shapely" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "uvicorn", extra = ["standard"] },
@@ -252,6 +253,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.4" },
     { name = "python-multipart", specifier = ">=0.0.9" },
     { name = "sane-core", git = "https://github.com/tortu-ai/sane.git?subdirectory=core%2Fbackend&tag=core%2Fv1.1.0a1" },
+    { name = "sane-plugin-costs", git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fcosts&tag=core%2Fv1.1.0a1" },
     { name = "shapely", specifier = ">=2.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.30" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
@@ -1260,6 +1262,16 @@ dependencies = [
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "structlog" },
     { name = "uvicorn", extra = ["standard"] },
+]
+
+[[package]]
+name = "sane-plugin-costs"
+version = "0.1.0"
+source = { git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fcosts&tag=core%2Fv1.1.0a1#b4a708b66cada6f590168fcb3638cf000b75f814" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "pydantic" },
+    { name = "sane-core" },
 ]
 
 [[package]]
