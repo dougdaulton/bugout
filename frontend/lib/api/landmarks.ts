@@ -54,8 +54,17 @@ export type LandmarkStatuses = {
 };
 
 /** Evacuation-zone status of every visible landmark, graded by the backend. */
-export function landmarkStatuses(): Promise<LandmarkStatuses> {
-  return api<LandmarkStatuses>("/api/v1/landmarks/status");
+/**
+ * How long the map waits for statuses before it shows "status unknown".
+ * The backend gives up on a slow feed sooner (about 15 s), so this only trips
+ * when the request itself hangs; without it the banner sat on "Checking…".
+ */
+export const STATUS_TIMEOUT_MS = 30_000;
+
+export function landmarkStatuses(timeoutMs = STATUS_TIMEOUT_MS): Promise<LandmarkStatuses> {
+  return api<LandmarkStatuses>("/api/v1/landmarks/status", {
+    signal: AbortSignal.timeout(timeoutMs),
+  });
 }
 
 export type RouteDanger = {
