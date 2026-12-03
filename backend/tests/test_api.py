@@ -517,6 +517,7 @@ async def test_magic_link_owner_allowlist_and_invites(live_app, outbox):
         assert r.status_code == 200
         assert (await new.get("/api/v1/membership")).json()["role"] == "member"
         ov = (await owner.get("/api/v1/admin")).json()
+        assert ov["signupOpen"] is False
         assert ov["pendingInvites"] == []
         assert {m["email"] for m in ov["members"]} == {
             "owner@example.com",
@@ -526,6 +527,52 @@ async def test_magic_link_owner_allowlist_and_invites(live_app, outbox):
         assert (
             next(m for m in ov["members"] if m["email"] == "owner@example.com")["role"] == "admin"
         )
+
+
+@pytest.fixture
+async def open_app(configure, database_url):
+    """Open sign-up (Bugout's default): emailed links on, printed to the log."""
+    await configure(
+        DEMO="false",
+        AUTH_MAGIC_LINK_ENABLED="true",
+        MAGIC_LINK_PROVIDER="console",
+        SIGNUP_MODE="open",
+    )
+    app = build(database_url, owner_email="Owner@Example.com")
+    yield app
+    await app.state.container.close()
+
+
+async def test_open_signup_with_a_proved_email(open_app, outbox):
+    async with client(open_app) as owner, client(open_app) as new, client(open_app) as unproved:
+        r = await _magic_sign_in(owner, outbox, "owner@example.com")
+        assert r.status_code == 200
+        assert (await owner.get("/api/v1/membership")).json()["role"] == "admin"
+
+        # Anyone whose inbox the emailed link proves makes an account and joins.
+        r = await _magic_sign_in(new, outbox, "stranger@example.com")
+        assert r.status_code == 200
+        ms = (await new.get("/api/v1/membership")).json()
+        assert ms["role"] == "member"
+        assert (await new.get("/api/v1/landmarks")).json() == []
+        assert (await new.get("/api/v1/admin")).status_code == 403
+
+        # Passwords are off: no unproved account can be made at all.
+        r = await unproved.post(
+            "/api/v1/auth/register", json={"email": "x@example.com", "password": "pw" * 8}
+        )
+        assert r.status_code in (403, 404)
+        # And an unproved account made some other way never joins.
+        async for s in open_app.state.container.db.session():
+            user = await create_user(s, email="unproved@example.com", email_verified=False)
+            _, token = await create_session(s, user=user)
+        unproved.cookies.set("sane_session", token)
+        r = await unproved.get("/api/v1/membership")
+        assert r.status_code == 403 and r.json()["error"] == "not_a_member"
+
+        ov = (await owner.get("/api/v1/admin")).json()
+        assert ov["signupOpen"] is True
+        assert {m["email"] for m in ov["members"]} == {"owner@example.com", "stranger@example.com"}
 
 
 async def test_magic_link_is_single_use(live_app, outbox):
@@ -582,6 +629,7 @@ def test_sane_settings_from_bugout_names():
         "RESEND_API_KEY": "key",
         "OWNER_EMAIL": "Owner@Example.com",
         "ALLOWED_EMAILS": "a@example.com, owner@example.com",
+        "SIGNUP": "invite",
     }
     out = sane_env.sane_settings(env)
     assert out["AUTH_GOOGLE_ENABLED"] == "true" and out["AUTH_GOOGLE_CLIENT_ID"] == "id"
@@ -594,7 +642,14 @@ def test_sane_settings_from_bugout_names():
     demo = sane_env.sane_settings({**env, "DEMO": "1"})
     assert demo["AUTH_GOOGLE_ENABLED"] == demo["AUTH_MAGIC_LINK_ENABLED"] == "false"
     bare = sane_env.sane_settings({})
-    assert bare["SIGNUP_MODE"] == "invite_only"
+    assert bare["SIGNUP_MODE"] == "open" and "SIGNUP_ALLOWED_EMAILS" not in bare
+    # Open sign-up is the default; the allowlist only applies with SIGNUP=invite.
+    opened = sane_env.sane_settings({k: v for k, v in env.items() if k != "SIGNUP"})
+    assert opened["SIGNUP_MODE"] == "open" and "SIGNUP_ALLOWED_EMAILS" not in opened
+    assert opened["AUTH_PASSWORD_ENABLED"] == "false"  # every way in proves the email
+    assert sane_env.sane_settings({"SIGNUP": " Invite "})["SIGNUP_MODE"] == "invite_only"
+    with pytest.raises(ValueError, match="SIGNUP"):
+        sane_env.sane_settings({"SIGNUP": "everyone"})
     # No Resend key: the link goes to the log in development, nowhere in production.
     assert bare["AUTH_MAGIC_LINK_ENABLED"] == "true" and bare["MAGIC_LINK_PROVIDER"] == "console"
     prod = sane_env.sane_settings({"ENV": "production"})

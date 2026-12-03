@@ -2,8 +2,9 @@
 
 Signing in is the sign-in provider's job (Sane). This decides what a
 signed-in account may do here: a member of Bugout's group may use Bugout, and
-an account that isn't one yet joins on its first visit when its email is
-pre-approved (the owner, the allowlist) or holds an open invite.
+an account that isn't one yet joins on its first visit, with a proved email,
+when sign-up is open, when its email is pre-approved (the owner, the
+allowlist), or when it holds an open invite.
 """
 
 from __future__ import annotations
@@ -31,11 +32,16 @@ def normalize_email(email: str | None) -> str:
 
 @dataclass(frozen=True)
 class AccessPolicy:
-    """Pre-approval: the owner, listed addresses, or addresses at listed domains."""
+    """Who joins on a first visit: anyone (open sign-up), or the pre-approved.
+
+    Pre-approved means the owner, listed addresses, or addresses at listed
+    domains. With ``open_signup`` every proved email is welcome as a member.
+    """
 
     owner_email: str | None = None
     allowed_emails: frozenset[str] = field(default_factory=frozenset)
     allowed_domains: frozenset[str] = field(default_factory=frozenset)
+    open_signup: bool = False
 
     def is_owner(self, email: str | None) -> bool:
         return bool(self.owner_email) and normalize_email(email) == normalize_email(
@@ -50,6 +56,10 @@ class AccessPolicy:
             return True
         _local, at, domain = e.rpartition("@")
         return bool(at) and domain in self.allowed_domains
+
+    def admits_newcomer(self, email: str | None) -> bool:
+        """Whether an account that never had a membership may join."""
+        return bool(normalize_email(email)) and (self.open_signup or self.is_preapproved(email))
 
     def initial_role(self, email: str | None) -> Role:
         return "admin" if self.is_owner(email) else "member"
@@ -68,9 +78,10 @@ class AccessService:
 
         An approved member is let in as they are. Otherwise, with a proved
         email: an open invite lets them (back) in with the invite's role; an
-        account that never had a membership joins when its email is
-        pre-approved, as admin if it is the owner's. The owner may also come
-        back after being removed. Anyone else is ``NotAMember``.
+        account that never had a membership joins when sign-up is open or its
+        email is pre-approved, as admin if it is the owner's. The owner may
+        also come back after being removed; anyone else who was removed needs a
+        new invite, open sign-up or not. Anyone else is ``NotAMember``.
         """
         current = await self.members.membership(account.id)
         if current is not None and current.status == "approved":
@@ -84,7 +95,7 @@ class AccessService:
         if invite is not None:
             await self.members.add(account.id, invite.role, invited_by=invite.invited_by)
             return self._principal(account, invite.role)
-        if self.policy.is_preapproved(email) and (current is None or self.policy.is_owner(email)):
+        if self.policy.is_owner(email) or (current is None and self.policy.admits_newcomer(email)):
             role = self.policy.initial_role(email)
             await self.members.add(account.id, role)
             return self._principal(account, role)

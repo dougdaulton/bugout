@@ -53,6 +53,7 @@
     "admin": {
       "title": "Administration · Membres",
       "intro": "Approuvez à l’avance qui peut se connecter. Toute personne ajoutée ici peut rejoindre avec cette adresse e-mail ; les autres sont bloquées.",
+      "introOpen": "Tout le monde peut créer un compte avec Google ou un lien envoyé par e-mail ; les deux vérifient d’abord l’adresse. Approuver ici à l’avance sert seulement à laisser revenir une personne retirée.",
       "invite": {
         "title": "Approuver un membre",
         "placeholder": "personne@exemple.com",
@@ -71,7 +72,8 @@
         "joined": "inscrit le {date}",
         "owner": "La personne propriétaire est toujours administratrice.",
         "ownerWithEmail": "La personne propriétaire ({email}) est toujours administratrice.",
-        "allowedEmails": "Vous pouvez aussi approuver des comptes avec la variable d’environnement <code>ALLOWED_EMAILS</code>."
+        "allowedEmails": "Vous pouvez aussi approuver des comptes avec la variable d’environnement <code>ALLOWED_EMAILS</code>.",
+        "signupOpen": "L’inscription est ouverte. Définissez <code>SIGNUP=invite</code> pour n’accepter que les comptes invités ou approuvés à l’avance."
       },
       "keys": {
         "title": "Clés de service",
