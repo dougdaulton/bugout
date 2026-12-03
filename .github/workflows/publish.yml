@@ -2,6 +2,11 @@
 # (Sane App Dev Standard, section 8). The droplet pulls these; it doesn't build.
 # Deploying stays manual for now (see deploy/README.md), so there is no SSH
 # deploy job here yet.
+#
+# Before anything is pushed, Sane's release gate (sane-sec-release.yml, vendored
+# from tortu-ai/sane's sec-release.yml) runs the Security checks again and a
+# Trivy scan of both images, failing on HIGH or CRITICAL vulnerabilities that
+# have a fix. The publish job waits for it.
 name: Publish images
 
 on:
@@ -14,10 +19,37 @@ permissions:
   packages: write
 
 jobs:
+  security:
+    name: Release security
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sane-sec-release.yml
+    with:
+      python-directory: backend
+      sync-args: "--locked"
+      python-version: "3.12"
+      uv-version: "0.11.32"
+      node-directories: frontend
+      node-version: "24"
+      pnpm-version: "10.34.9"
+      images: >-
+        [{"name": "backend", "context": "backend", "file": "deploy/Dockerfile.backend"},
+         {"name": "frontend", "context": "frontend", "file": "deploy/Dockerfile.frontend"}]
+    secrets:
+      sane-deploy-key: ${{ secrets.SANE_DEPLOY_KEY }}
+
   publish:
+    needs: security
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Read access to the private tortu-ai/sane, for sane-core. When
+      # tortu-ai/sane goes public, delete the deploy key on sane, the
+      # SANE_DEPLOY_KEY secret on bugout, and this step.
+      - id: sane
+        uses: ./.github/actions/sane-access
+        with:
+          deploy-key: ${{ secrets.SANE_DEPLOY_KEY }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -28,6 +60,8 @@ jobs:
         with:
           context: backend
           file: deploy/Dockerfile.backend
+          # The build fetches sane-core over SSH with the deploy key above.
+          ssh: default=${{ steps.sane.outputs.key-path }}
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/bugout-backend:${{ github.sha }}
       - uses: docker/build-push-action@v6
