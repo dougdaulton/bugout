@@ -2,7 +2,8 @@ import { signOut } from "@/lib/actions";
 import { serverApi } from "@/lib/api/server";
 import { fetchMapLayers, fetchZones } from "@/lib/api/map";
 import { requireUser, signInProviders } from "@/lib/session";
-import { resetEvery } from "@/lib/demo";
+import { getTranslations } from "next-intl/server";
+import { resetInterval } from "@/lib/demo";
 import type { Landmark } from "@/lib/api/landmarks";
 import { MapView } from "@/components/MapView";
 import { DeviceFrame } from "@/components/DeviceFrame";
@@ -18,7 +19,10 @@ export default async function MapPage() {
     signInProviders(),
   ]);
   // A demo site: Sane's worker wipes visitors' changes on a schedule; say how often.
-  const demoReset = providers.demo ? `Data resets ${resetEvery(providers.demo)}` : null;
+  const t = await getTranslations("bugout");
+  const demoReset = providers.demo
+    ? t("map.demoReset", { every: t("demo.resetEvery", resetInterval(providers.demo)) })
+    : null;
 
   return (
     <main className="h-screen w-screen overflow-hidden">

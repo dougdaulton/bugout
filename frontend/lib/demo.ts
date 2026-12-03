@@ -5,12 +5,12 @@
  */
 export type DemoInfo = { reset_every_minutes: number; next_reset_at: string };
 
-/** "every 6 hours", "every hour", "every 30 minutes": how often the demo resets. */
-export function resetEvery(info: DemoInfo): string {
+/**
+ * How often the demo resets, as the `bugout.demo.resetEvery` message takes it:
+ * whole hours as hours (as Sane's banner says it), otherwise minutes.
+ */
+export function resetInterval(info: DemoInfo): { unit: "hours" | "minutes"; count: number } {
   const minutes = info.reset_every_minutes;
-  if (minutes >= 60 && minutes % 60 === 0) {
-    const hours = minutes / 60;
-    return hours === 1 ? "every hour" : `every ${hours} hours`;
-  }
-  return minutes === 1 ? "every minute" : `every ${minutes} minutes`;
+  if (minutes >= 60 && minutes % 60 === 0) return { unit: "hours", count: minutes / 60 };
+  return { unit: "minutes", count: minutes };
 }

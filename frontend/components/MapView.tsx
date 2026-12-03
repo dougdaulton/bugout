@@ -3,6 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   LEVEL_GUIDE,
   MAP_DEFAULT,
@@ -22,17 +23,12 @@ import {
   type RouteDanger,
 } from "@/lib/api/landmarks";
 import { geocode, type GeoCandidate } from "@/lib/api/geo";
-import { severityColor, type AlertSummary } from "@/lib/hazards/alerts";
+import { ALERT_SEVERITY, severityColor, type AlertSummary } from "@/lib/hazards/alerts";
 import type { Zone } from "@/lib/hazards/zones";
 import { LAYER_ID, findLayer, type MapLayers } from "@/lib/maps/layers";
 import { circleOptions, pathOptions } from "@/lib/maps/style";
 import { ACTION_BY_HAZARD, HAZARDS } from "@/lib/hazards/hazards";
-
-const ACTION_BADGE: Record<string, string> = {
-  evacuate: "Go",
-  shelter: "Stay",
-  either: "Depends",
-};
+import { browserTimeZone } from "@/lib/i18n/format";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Leaflet = any;
@@ -54,11 +50,27 @@ function esc(text: unknown): string {
 // Data older than this is flagged as stale next to its timestamp.
 const STALE_AFTER_MS = 15 * 60_000;
 
-function ageText(fetchedAt: Date, now: number): string {
-  const mins = Math.max(0, Math.round((now - fetchedAt.getTime()) / 60_000));
-  const clock = fetchedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return `data as of ${clock} (${mins < 1 ? "just now" : `${mins} min ago`})`;
+const SEVERITIES = new Set(Object.keys(ALERT_SEVERITY));
+
+// Map layers the backend names in its errors; each has `bugout.map.layers.name.<layer>`.
+const LAYER_NAMES = new Set(["evacZones", "firePerimeters", "fireLocations"]);
+
+/**
+ * A problem to show under the panel. Kept as data, not text, so it reads in
+ * whatever language the screen is in when it is shown.
+ */
+type ErrorLine =
+  | { kind: "load" | "lookup" | "add" | "delete" | "route"; message: string }
+  | { kind: "layer"; layer: string; detail: string };
+
+/** The backend's map-data errors read `"<layer>: <detail>"`. */
+function layerError(text: string): ErrorLine {
+  const at = text.indexOf(": ");
+  return at < 0
+    ? { kind: "layer", layer: text, detail: "" }
+    : { kind: "layer", layer: text.slice(0, at), detail: text.slice(at + 2) };
 }
+const KINDS: LandmarkKind[] = ["home", "rally", "person", "place"];
 const KIND_GLYPH: Record<LandmarkKind, string> = {
   home: "🏠",
   rally: "★",
@@ -84,6 +96,8 @@ export function MapView({
   /** Demo sites only: how often Sane's job worker resets the data. */
   demoReset?: string | null;
 }) {
+  const t = useTranslations("bugout");
+  const format = useFormatter();
   const mapRef = useRef<Leaflet>(null);
   const LRef = useRef<Leaflet>(null);
   const fireLayerRef = useRef<Leaflet>(null);
@@ -101,7 +115,7 @@ export function MapView({
   const [fetchedAt, setFetchedAt] = useState<Date | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errors, setErrors] = useState<ErrorLine[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [overlays, setOverlays] = useState({ fire: true, evac: true, alerts: true });
   const [alerts, setAlerts] = useState<AlertSummary[]>([]);
@@ -215,13 +229,13 @@ export function MapView({
         firePerimeters: json.firePerimeters ?? EMPTY_FC,
         fireLocations: json.fireLocations ?? EMPTY_FC,
       });
-      setErrors(json.errors ?? []);
+      setErrors((json.errors ?? []).map(layerError));
       setNotice(json.notice ?? null);
       // The server caches the feeds, so show when the data was fetched, not now.
       setFetchedAt(json.fetchedAt ? new Date(json.fetchedAt) : null);
       setNow(Date.now());
     } catch (e: any) {
-      setErrors([`load failed: ${e.message ?? e}`]);
+      setErrors([{ kind: "load", message: String(e.message ?? e) }]);
     } finally {
       setLoadingData(false);
     }
@@ -308,14 +322,14 @@ export function MapView({
           const lvl = f.properties?.__level;
           const status: ZoneStatus = lvl === 3 ? "l3" : lvl === 2 ? "l2" : lvl === 1 ? "l1" : "none";
           lyr.bindPopup(
-            `<b>${esc(f.properties?.__name ?? "Evacuation area")}</b><br>${STATUS_INFO[status].label}`
+            `<b>${esc(f.properties?.__name ?? t("map.evacArea"))}</b><br>${esc(t(`status.${status}.label`))}`
           );
         },
       }).addTo(evac);
     }
     // The layer styles are props that don't change while the map is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, overlays]);
+  }, [data, overlays, t]);
 
   // ---- draw landmarks ----
   useEffect(() => {
@@ -332,7 +346,10 @@ export function MapView({
         : "0 1px 4px rgba(0,0,0,.45)";
       L.marker([lm.lat, lm.lng], {
         // Markers are focusable; the title is what a screen reader announces.
-        title: `${lm.name}: ${st ? STATUS_INFO[st].label : "checking"}`,
+        title: t("map.marker.title", {
+          name: lm.name,
+          status: st ? t(`status.${st}.label`) : t("map.marker.checking"),
+        }),
         alt: lm.name,
         icon: L.divIcon({
           className: "",
@@ -342,14 +359,14 @@ export function MapView({
         }),
       })
         .bindPopup(
-          `<b>${esc(lm.name)}</b>${lm.shared ? " · shared" : ""}<br>${
-            st ? STATUS_INFO[st].label : "Checking…"
-          }${statuses[lm.id]?.zoneName ? `<br>${esc(statuses[lm.id]?.zoneName)}` : ""}`
+          `<b>${esc(lm.name)}</b>${lm.shared ? esc(t("map.marker.shared")) : ""}<br>${esc(
+            st ? t(`status.${st}.label`) : t("map.places.checking")
+          )}${statuses[lm.id]?.zoneName ? `<br>${esc(statuses[lm.id]?.zoneName)}` : ""}`
         )
         .addTo(place);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [landmarks, statuses, graded, gradeFailed]);
+  }, [landmarks, statuses, graded, gradeFailed, t]);
 
   // ---- draw NWS alerts ----
   useEffect(() => {
@@ -365,10 +382,12 @@ export function MapView({
       },
       onEachFeature: (f: any, lyr: any) => {
         const p = f.properties ?? {};
-        lyr.bindPopup(`<b>${esc(p.event ?? "Alert")}</b><br>${esc(p.headline ?? p.areaDesc ?? "")}`);
+        lyr.bindPopup(
+          `<b>${esc(p.event ?? t("map.alertFallback"))}</b><br>${esc(p.headline ?? p.areaDesc ?? "")}`
+        );
       },
     }).addTo(layer);
-  }, [alertGeo, overlays.alerts]);
+  }, [alertGeo, overlays.alerts, t]);
 
   // ---- actions ----
   async function runGeocode(e: FormEvent) {
@@ -379,7 +398,7 @@ export function MapView({
     try {
       setGeoResults(await geocode(geoQuery.trim()));
     } catch (e: any) {
-      setErrors([`address lookup failed: ${e.message ?? e}`]);
+      setErrors([{ kind: "lookup", message: String(e.message ?? e) }]);
     } finally {
       setGeoBusy(false);
     }
@@ -408,7 +427,7 @@ export function MapView({
       setPending(null);
       setForm({ name: "", kind: "place", shared: isAdmin });
     } catch (e: any) {
-      setErrors([`add failed: ${e.message ?? e}`]);
+      setErrors([{ kind: "add", message: String(e.message ?? e) }]);
     }
   }
 
@@ -417,7 +436,7 @@ export function MapView({
       await deleteLandmark(id);
       setLandmarks((xs) => xs.filter((x) => x.id !== id));
     } catch (e: any) {
-      setErrors([`delete failed: ${e.message ?? e}`]);
+      setErrors([{ kind: "delete", message: String(e.message ?? e) }]);
     }
   }
 
@@ -444,7 +463,7 @@ export function MapView({
         L.polyline(latlngs, { color, weight: 5, opacity: 0.85 }).addTo(layer);
       }
     } catch (e: any) {
-      setErrors([`route check failed: ${e.message ?? e}`]);
+      setErrors([{ kind: "route", message: String(e.message ?? e) }]);
     } finally {
       setRouteBusy(false);
     }
@@ -470,13 +489,37 @@ export function MapView({
 
   const evacCount = data?.evacZones.features.length ?? 0;
 
+  // NWS severities have `bugout.severity.<severity>`; a new one shows as sent.
+  const severityLabel = (severity: string) =>
+    SEVERITIES.has(severity) ? t(`severity.${severity}`) : severity;
+  const layerName = (layer: string) =>
+    LAYER_NAMES.has(layer) ? t(`map.layers.name.${layer}`) : layer;
+  const errorText = (e: ErrorLine) =>
+    e.kind === "layer"
+      ? t("map.error.layer", { layer: layerName(e.layer), detail: e.detail })
+      : t(`map.error.${e.kind}`, { message: e.message });
+  // Names in a list, the screen language's way ("a, b").
+  const listOf = (items: string[]) => format.list(items, { type: "unit", style: "short" });
+  // When the map data was fetched, in the viewer's own zone, and how long ago.
+  const ageText = (at: Date) =>
+    t("map.footer.age", {
+      time: format.dateTime(at, {
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: browserTimeZone(),
+      }),
+      ago: t("map.footer.ago", {
+        minutes: Math.max(0, Math.round((now - at.getTime()) / 60_000)),
+      }),
+    });
+
   return (
     <>
       <div
         id="ft-map"
         className="absolute inset-0"
         role="region"
-        aria-label="Map of evacuation zones, fires and your places. The Your places list in the panel has the same status for each place."
+        aria-label={t("map.regionLabel")}
       />
 
       {/* HOME risk banner — the at-a-glance answer */}
@@ -498,37 +541,23 @@ export function MapView({
           }}
         >
           <span className="text-sm font-bold tracking-wide sm:text-base">
-            {home.status === null
-              ? "Checking home evacuation status…"
-              : home.status === "unknown"
-                ? "⚠ HOME — STATUS UNKNOWN · evacuation data didn't load"
-                : home.status === "none"
-                  ? "✓ HOME — No active evacuation order"
-                  : home.status === "l1"
-                    ? "HOME — LEVEL 1 · GET READY"
-                    : home.status === "l2"
-                      ? "⚠ HOME — LEVEL 2 · BE SET (ready to leave now)"
-                      : "⛔ HOME — LEVEL 3 · GO NOW (leave immediately)"}
+            {t(`map.home.${home.status ?? "checking"}`)}
           </span>
           {home.status === "unknown" ? (
-            <span className="text-xs">
-              Don&apos;t read this as safe. Check Alert Spokane or local news.
-            </span>
+            <span className="text-xs">{t("map.home.unknownHint")}</span>
           ) : null}
           {home.zone && home.status !== "none" ? (
-            <span className="text-xs opacity-90">— {home.zone}</span>
+            <span className="text-xs opacity-90">{t("map.home.zone", { zone: home.zone })}</span>
           ) : null}
         </div>
       ) : (
         <div className="absolute inset-x-0 top-0 z-[1300] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-brand-700 px-3 py-2 text-center text-sm text-white">
-          <span>
-            👋 Welcome to <b>Bugout</b> — set your home to see if it&apos;s at risk.
-          </span>
+          <span>{t.rich("map.welcome", { b: (chunks) => <b>{chunks}</b> })}</span>
           <button
             onClick={startSetHome}
             className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-700 hover:bg-gray-100"
           >
-            Set home →
+            {t("map.setHome")}
           </button>
         </div>
       )}
@@ -538,13 +567,15 @@ export function MapView({
           role="note"
           className="absolute left-1/2 top-12 z-[1250] max-w-[calc(100vw-24px)] -translate-x-1/2 rounded-full bg-gray-900/90 px-3 py-1 text-center text-xs font-medium text-white shadow sm:top-14"
         >
-          {["DEMO", notice, demoReset].filter(Boolean).join(" · ")}
+          {[notice ? t("map.demoNotice", { notice }) : t("map.demoLabel"), demoReset]
+            .filter(Boolean)
+            .join(" · ")}
         </div>
       ) : null}
 
       {placing ? (
         <div className="absolute left-1/2 top-16 z-[1200] -translate-x-1/2 rounded-full bg-brand-600 px-4 py-1.5 text-sm text-white shadow">
-          Tap the map to drop the new landmark…
+          {t("map.placing")}
         </div>
       ) : null}
 
@@ -552,23 +583,22 @@ export function MapView({
       <aside className="absolute right-3 top-14 z-[1100] flex max-h-[calc(100vh-72px)] w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-auto rounded-2xl bg-white/97 p-4 shadow-2xl">
         <button
           onClick={() => setPanelOpen(false)}
-          aria-label="Hide panel"
+          aria-label={t("map.hidePanel")}
           className="absolute right-2 top-2 z-10 rounded-full px-2 py-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
         >
           ✕
         </button>
         <header>
-          <h1 className="text-lg font-bold text-brand-700">Bugout</h1>
+          <h1 className="text-lg font-bold text-brand-700">{t("app.name")}</h1>
           <div className="mb-1 mt-0.5 h-[3px] w-8 rounded-full bg-accent-400" />
           <p className="text-xs leading-snug text-gray-500">
-            Planning aid — <b>not</b> an official alert. Trust Alert Spokane /
-            CodeRed &amp; Watch Duty for life-safety.
+            {t.rich("map.disclaimer", { b: (chunks) => <b>{chunks}</b> })}
           </p>
           <Link
             href="/prepare"
             className="mt-1 inline-block text-xs font-medium text-accent-600 hover:underline"
           >
-            🎒 Preparedness — kits &amp; zones →
+            {t("map.prepareLink")}
           </Link>
         </header>
 
@@ -576,7 +606,7 @@ export function MapView({
         {activeZone ? (
         <section className="mt-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-            Zone — {activeZone.label}, {activeZone.region}
+            {t("map.zoneTitle", { zone: activeZone.label, region: activeZone.region })}
           </h2>
           <div className="mt-2 flex flex-wrap gap-1">
             {activeZone.hazards.map((h) => (
@@ -584,11 +614,11 @@ export function MapView({
                 key={h}
                 className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-white"
                 style={{ background: HAZARDS[h].color }}
-                title={HAZARDS[h].blurb}
+                title={t(`hazard.${h}.blurb`)}
               >
-                {HAZARDS[h].icon} {HAZARDS[h].label}
+                {HAZARDS[h].icon} {t(`hazard.${h}.label`)}
                 <span className="ml-0.5 rounded bg-white/25 px-1 text-[10px]">
-                  {ACTION_BADGE[ACTION_BY_HAZARD[h]]}
+                  {t(`action.${ACTION_BY_HAZARD[h]}`)}
                 </span>
               </span>
             ))}
@@ -599,12 +629,11 @@ export function MapView({
         {/* Active alerts (NWS) */}
         <section className="mt-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-            Active alerts <span className="text-gray-500">(NWS)</span>
+            {t("map.alerts.title")}{" "}
+            <span className="text-gray-500">{t("map.alerts.titleSource")}</span>
           </h2>
           {alerts.length === 0 ? (
-            <p className="mt-1 text-xs text-gray-500">
-              No active alerts for this area.
-            </p>
+            <p className="mt-1 text-xs text-gray-500">{t("map.alerts.empty")}</p>
           ) : (
             <ul className="mt-2 space-y-1">
               {alerts.slice(0, 8).map((a) => (
@@ -616,7 +645,9 @@ export function MapView({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="font-medium">{a.event}</span>{" "}
-                    <span className="text-xs text-gray-600">({a.severity})</span>
+                    <span className="text-xs text-gray-600">
+                      {t("map.alerts.severity", { severity: severityLabel(a.severity) })}
+                    </span>
                     <span className="block truncate text-xs text-gray-500">
                       {a.areaDesc}
                     </span>
@@ -631,7 +662,7 @@ export function MapView({
             rel="noopener"
             className="mt-1 inline-block text-xs text-gray-500 underline"
           >
-            Source: NWS / NOAA (api.weather.gov)
+            {t("map.alerts.source")}
           </a>
         </section>
 
@@ -639,13 +670,13 @@ export function MapView({
         <section className="mt-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-              Your places
+              {t("map.places.title")}
             </h2>
             <button
               onClick={startPlacing}
               className="rounded-md bg-brand-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
             >
-              + Tap map
+              {t("map.places.tapMap")}
             </button>
           </div>
 
@@ -655,7 +686,7 @@ export function MapView({
               ref={geoInputRef}
               value={geoQuery}
               onChange={(e) => setGeoQuery(e.target.value)}
-              placeholder="Look up an address…"
+              placeholder={t("map.places.lookupPlaceholder")}
               className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
             />
             <button
@@ -663,7 +694,7 @@ export function MapView({
               disabled={geoBusy}
               className="rounded-md border border-gray-300 px-2.5 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
             >
-              {geoBusy ? "…" : "Find"}
+              {geoBusy ? t("map.places.finding") : t("map.places.find")}
             </button>
           </form>
           {geoResults.length ? (
@@ -681,10 +712,7 @@ export function MapView({
             </ul>
           ) : null}
           {landmarks.length === 0 ? (
-            <p className="mt-2 text-xs text-gray-500">
-              No places yet. Search an address above (or tap the map) to drop your
-              home, rally points, and people.
-            </p>
+            <p className="mt-2 text-xs text-gray-500">{t("map.places.empty")}</p>
           ) : (
             <ul className="mt-2 space-y-1.5">
               {landmarks.map((lm) => {
@@ -706,7 +734,7 @@ export function MapView({
                       {lm.shared ? (
                         <span
                           className="ml-1 align-middle text-xs text-amber-500"
-                          title="Shared (admin) — shown on everyone's map"
+                          title={t("map.places.sharedTitle")}
                         >
                           ★
                         </span>
@@ -716,13 +744,13 @@ export function MapView({
                       className="flex-none text-xs"
                       style={{ color: st ? STATUS_INFO[st].ink : STATUS_INFO.none.ink }}
                     >
-                      {st ? STATUS_INFO[st].label.replace(/ —.*/, "") : "Checking…"}
+                      {st ? t(`status.${st}.short`) : t("map.places.checking")}
                     </span>
                     {canManage ? (
                       <button
                         onClick={() => removeLandmark(lm.id)}
                         className="flex-none rounded p-1 text-sm leading-none text-gray-500 hover:bg-gray-100 hover:text-red-600"
-                        aria-label={`Delete ${lm.name}`}
+                        aria-label={t("map.places.delete", { name: lm.name })}
                       >
                         ✕
                       </button>
@@ -741,13 +769,16 @@ export function MapView({
               className="mt-2 space-y-2 rounded-lg border border-gray-200 p-2"
             >
               <div className="text-xs text-gray-500">
-                New point @ {pending.lat.toFixed(4)}, {pending.lng.toFixed(4)}
+                {t("map.newPlace.point", {
+                  lat: format.number(pending.lat, { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+                  lng: format.number(pending.lng, { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+                })}
               </div>
               <input
                 autoFocus
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Name (e.g. Home, Rally 1)"
+                placeholder={t("map.newPlace.namePlaceholder")}
                 className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm"
               />
               {isAdmin ? (
@@ -759,32 +790,33 @@ export function MapView({
                       setForm({ ...form, shared: e.target.checked })
                     }
                   />
-                  <span className="text-amber-600">★</span> Shared — show on
-                  everyone&apos;s map (permanent)
+                  <span className="text-amber-600">★</span> {t("map.newPlace.shared")}
                 </label>
               ) : null}
               <div className="flex gap-2">
                 <select
-                  aria-label="Kind of place"
+                  aria-label={t("map.newPlace.kindLabel")}
                   value={form.kind}
                   onChange={(e) =>
                     setForm({ ...form, kind: e.target.value as LandmarkKind })
                   }
                   className="flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
                 >
-                  <option value="home">Home</option>
-                  <option value="rally">Rally point</option>
-                  <option value="person">Person</option>
-                  <option value="place">Place</option>
+                  {KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {t(`kind.${k}`)}
+                    </option>
+                  ))}
                 </select>
                 <button
                   type="submit"
                   className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
                 >
-                  Save
+                  {t("map.newPlace.save")}
                 </button>
                 <button
                   type="button"
+                  aria-label={t("common.cancel")}
                   onClick={() => setPending(null)}
                   className="rounded-md border border-gray-300 px-2 py-1.5 text-sm"
                 >
@@ -798,7 +830,7 @@ export function MapView({
         {/* Overlays */}
         <section className="mt-4">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-            Layers
+            {t("map.layers.title")}
           </h2>
           <label className="mt-2 flex items-center gap-2 text-sm">
             <input
@@ -810,7 +842,8 @@ export function MapView({
               className="inline-block h-3 w-3 rounded-sm"
               style={{ background: perimeterLayer.style.color }}
             />
-            Active fire <span className="text-gray-500">(NIFC / FIRMS)</span>
+            {t("map.layers.fire")}{" "}
+            <span className="text-gray-500">{t("map.layers.fireSource")}</span>
           </label>
           <label className="mt-1 flex items-center gap-2 text-sm">
             <input
@@ -826,7 +859,8 @@ export function MapView({
                 <span key={c} className="h-full flex-1" style={{ background: c }} />
               ))}
             </span>
-            Evacuation zones <span className="text-gray-500">(SREC, official)</span>
+            {t("map.layers.evac")}{" "}
+            <span className="text-gray-500">{t("map.layers.evacSource")}</span>
           </label>
           <label className="mt-1 flex items-center gap-2 text-sm">
             <input
@@ -835,14 +869,11 @@ export function MapView({
               onChange={(e) => setOverlays({ ...overlays, alerts: e.target.checked })}
             />
             <span className="inline-block h-3 w-3 rounded-sm border border-dashed border-[#d7263d] bg-[#d7263d]/20" />
-            NWS alerts{" "}
-            <span className="text-gray-500">(dashed; hurricane, tornado, winter…)</span>
+            {t("map.layers.alerts")}{" "}
+            <span className="text-gray-500">{t("map.layers.alertsNote")}</span>
           </label>
           {overlays.evac && evacCount === 0 ? (
-            <p className="mt-1 text-xs text-gray-500">
-              No evacuation zones published right now — SREC posts them when an
-              order is active.
-            </p>
+            <p className="mt-1 text-xs text-gray-500">{t("map.layers.noEvac")}</p>
           ) : null}
         </section>
 
@@ -850,21 +881,19 @@ export function MapView({
         {landmarks.length >= 2 ? (
         <section className="mt-4">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-            Danger between two points
+            {t("map.route.title")}
           </h2>
           <p className="mt-1 text-xs leading-snug text-gray-500">
-            Checks the path for fire perimeters &amp; active Level 2/3 zones. With an
-            OpenRouteService key it follows real <b>driving roads</b>; without one it&apos;s
-            a straight line (as-the-crow-flies / line of fire) — <b>not</b> a drivable route.
+            {t.rich("map.route.intro", { b: (chunks) => <b>{chunks}</b> })}
           </p>
           <div className="mt-2 flex items-center gap-2">
             <select
-              aria-label="Route from"
+              aria-label={t("map.route.fromLabel")}
               value={routeFrom}
               onChange={(e) => setRouteFrom(e.target.value)}
               className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
             >
-              <option value="">From…</option>
+              <option value="">{t("map.route.from")}</option>
               {landmarks.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -873,12 +902,12 @@ export function MapView({
             </select>
             <span className="text-gray-500">→</span>
             <select
-              aria-label="Route to"
+              aria-label={t("map.route.toLabel")}
               value={routeTo}
               onChange={(e) => setRouteTo(e.target.value)}
               className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
             >
-              <option value="">To…</option>
+              <option value="">{t("map.route.to")}</option>
               {landmarks.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -891,7 +920,7 @@ export function MapView({
             disabled={routeBusy || !routeFrom || !routeTo}
             className="mt-2 w-full rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {routeBusy ? "Checking route…" : "Check the way out"}
+            {routeBusy ? t("map.route.checking") : t("map.route.check")}
           </button>
           {route ? (
             <div
@@ -907,39 +936,36 @@ export function MapView({
               }}
             >
               <b>
-                {route.crossesFire
-                  ? "⚠️ Route crosses a fire perimeter"
-                  : route.worst === "l3"
-                    ? "⚠️ Route passes a Level 3 (Go) zone"
-                    : route.worst === "l2"
-                      ? "Caution: route passes a Level 2 (Set) zone"
-                      : route.worst === "unknown"
-                        ? "⚠ Can't confirm this route is clear"
-                        : "✓ Route looks clear of active danger"}
+                {t(
+                  `map.route.result.${
+                    route.crossesFire ? "crossesFire" : route.worst === "none" ? "clear" : route.worst
+                  }`
+                )}
               </b>
               {route.missingLayers.length ? (
                 <div className="mt-0.5 text-xs text-gray-700">
-                  Some hazard data didn&apos;t load (
-                  {route.missingLayers
-                    .map((l) => (l === "evacZones" ? "evacuation zones" : "fire perimeters"))
-                    .join(", ")}
-                  ), so this check is incomplete.
+                  {t("map.route.missing", {
+                    layers: listOf(route.missingLayers.map(layerName)),
+                  })}
                 </div>
               ) : null}
               <div className="mt-0.5 text-xs text-gray-600">
-                {route.mode === "driving"
-                  ? "Driving route"
-                  : "⚠ Straight line — NOT a drivable route (crow-flies / line of fire)"}
+                {route.mode === "driving" ? t("map.route.driving") : t("map.route.straight")}
                 {route.distanceMiles != null
-                  ? ` · ${route.distanceMiles.toFixed(1)} mi${route.mode === "driving" ? "" : " direct"}`
+                  ? t(route.mode === "driving" ? "map.route.distance" : "map.route.distanceDirect", {
+                      distance: format.number(route.distanceMiles, {
+                        minimumFractionDigits: 1,
+                        maximumFractionDigits: 1,
+                      }),
+                    })
                   : ""}
                 {route.durationMin != null
-                  ? ` · ${Math.round(route.durationMin)} min drive`
+                  ? t("map.route.duration", { minutes: Math.round(route.durationMin) })
                   : ""}
               </div>
               {route.activeEvacZones.length ? (
                 <div className="mt-0.5 text-xs text-gray-600">
-                  Through: {route.activeEvacZones.join(", ")}
+                  {t("map.route.through", { zones: listOf(route.activeEvacZones) })}
                 </div>
               ) : null}
             </div>
@@ -950,47 +976,49 @@ export function MapView({
         {/* Level guide (collapsible to reduce first-run clutter) */}
         <details className="mt-4">
           <summary className="cursor-pointer list-none text-xs font-semibold uppercase tracking-wide text-gray-500">
-            What the levels mean
+            {t("map.levels.title")}
           </summary>
           <div className="mt-2 space-y-1.5">
             {LEVEL_GUIDE.map((lv) => (
               <div
-                key={lv.tag}
+                key={lv}
                 className="rounded-lg border-l-4 bg-gray-50 p-2"
-                style={{ borderColor: STATUS_INFO[lv.status].color }}
+                style={{ borderColor: STATUS_INFO[lv].color }}
               >
                 <div className="flex items-baseline gap-2">
                   <span
                     className="rounded px-1.5 py-0.5 text-xs font-bold"
                     style={{
-                      background: STATUS_INFO[lv.status].color,
-                      color: STATUS_INFO[lv.status].textOn,
+                      background: STATUS_INFO[lv].color,
+                      color: STATUS_INFO[lv].textOn,
                     }}
                   >
-                    {lv.tag}
+                    {t(`level.${lv}.tag`)}
                   </span>
                   <span
                     className="text-sm font-bold"
-                    style={{ color: STATUS_INFO[lv.status].ink }}
+                    style={{ color: STATUS_INFO[lv].ink }}
                   >
-                    {lv.headline}
+                    {t(`level.${lv}.headline`)}
                   </span>
                 </div>
-                <p className="mt-1 text-xs leading-snug text-gray-600">{lv.body}</p>
+                <p className="mt-1 text-xs leading-snug text-gray-600">{t(`level.${lv}.body`)}</p>
               </div>
             ))}
           </div>
           <p className="mt-1 text-xs text-gray-500">
-            Adapted from{" "}
-            <a
-              className="underline"
-              target="_blank"
-              rel="noopener"
-              href="https://www.spokanecounty.gov/DocumentCenter/View/27197/Evacuation-Levels-Guidelines"
-            >
-              Spokane County’s official Ready, Set, Go! guidance
-            </a>
-            .
+            {t.rich("map.levels.adapted", {
+              link: (chunks) => (
+                <a
+                  className="underline"
+                  target="_blank"
+                  rel="noopener"
+                  href="https://www.spokanecounty.gov/DocumentCenter/View/27197/Evacuation-Levels-Guidelines"
+                >
+                  {chunks}
+                </a>
+              ),
+            })}
           </p>
         </details>
 
@@ -1004,7 +1032,7 @@ export function MapView({
               }}
               className="rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50"
             >
-              Refresh
+              {t("map.footer.refresh")}
             </button>
             <span
               className="text-xs"
@@ -1016,28 +1044,27 @@ export function MapView({
               }}
             >
               {loadingData
-                ? "updating…"
+                ? t("map.footer.updating")
                 : fetchedAt
-                  ? ageText(fetchedAt, now) +
-                    (now - fetchedAt.getTime() > STALE_AFTER_MS ? " · stale" : "")
+                  ? ageText(fetchedAt) +
+                    (now - fetchedAt.getTime() > STALE_AFTER_MS ? t("map.footer.stale") : "")
                   : ""}
             </span>
           </div>
           {errors.length ? (
             <p role="alert" className="mt-1 whitespace-pre-wrap text-xs text-red-700">
-              {errors.join("\n")}
+              {errors.map(errorText).join("\n")}
             </p>
           ) : null}
           <p className="mt-2 text-xs leading-snug text-gray-500">
-            Zones: Spokane Regional Emergency Communications (official vector
-            service). Fire: NIFC WFIGS.{" "}
+            {t("map.footer.credits")}{" "}
             <a
               className="underline"
               target="_blank"
               rel="noopener"
               href="https://srec911.maps.arcgis.com/apps/instant/lookup/index.html?appid=337af083184c474d9d9181bb44f957b0"
             >
-              Official SREC map
+              {t("map.footer.officialMap")}
             </a>
           </p>
         </footer>
@@ -1049,14 +1076,14 @@ export function MapView({
           onClick={() => setPanelOpen(true)}
           className="absolute right-3 top-14 z-[1100] rounded-full bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white shadow-lg hover:bg-brand-700"
         >
-          ☰ Details
+          {t("map.details")}
         </button>
       ) : null}
 
       {/* Zone selector (bottom bar) */}
       <div className="absolute bottom-3 left-3 right-3 z-[1050] flex items-center gap-1.5 overflow-x-auto rounded-full bg-white/95 px-2 py-1.5 shadow-lg sm:right-[356px]">
         <span className="flex-none px-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Zones
+          {t("map.zones")}
         </span>
         {zones.map((z) => (
           <button

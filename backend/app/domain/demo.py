@@ -124,6 +124,8 @@ DEMO_PENDING_INVITES: tuple[str, ...] = ("alex.rivera@example.com", "jordan.blak
 # instead, west of the demo admin's home. Every name says it is fictional.
 
 DEMO_SCENARIO_NOTICE = "Simulated fire for the demo. Not real: zones and fire are made up."
+# Its string in app/locales, for the screens' other languages.
+DEMO_SCENARIO_NOTICE_KEY = "bugout.demo.scenario_notice"
 
 
 def _box(west: float, south: float, east: float, north: float) -> dict:
