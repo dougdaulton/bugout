@@ -12,47 +12,23 @@ import httpx
 import pytest
 from sane_core.auth.models import User
 from sane_core.auth.service import create_session, create_user
-from sane_core.config import get_settings as sane_settings
-from sane_core.database import reset_engine
 from sane_core.demo import seed_demo
 from sane_core.plugins import loader as plugin_loader
 from sane_core.plugins.builtin.oauth_connect import magic_link as sane_magic_link
-from sane_core.security.ratelimit import reset_rate_limits
 from sqlalchemy import func, select
 
 from app import sane_env
 from app.api import create_app
 from app.config import Settings
 
+from .conftest import ORIGIN, load_demo_seeders
 from .fakes import FakeAlerts, FakeGeocoder, FakeHazards, FakeRouter
 
 pytestmark = pytest.mark.anyio
 
-ORIGIN = "http://testserver"
-
 
 def make_settings(url: str, **kw) -> Settings:
     return Settings(_env_file=None, database_url=url, feed_cache_seconds=0, **kw)
-
-
-@pytest.fixture
-async def configure(monkeypatch, database_url):
-    """Set Sane's settings for one test: its database, plus the given env."""
-
-    async def go(**env: str) -> None:
-        monkeypatch.setenv("DATABASE_URL", database_url)
-        monkeypatch.setenv("APP_BASE_URL", ORIGIN)
-        monkeypatch.setenv("ALLOWED_ORIGINS", ORIGIN)
-        for key, value in env.items():
-            monkeypatch.setenv(key, value)
-        sane_settings.cache_clear()
-        await reset_engine()
-        reset_rate_limits()
-        sane_magic_link.reset_rate_limiters()
-
-    yield go
-    await reset_engine()
-    sane_settings.cache_clear()
 
 
 def build(url: str, **kw):
@@ -68,6 +44,7 @@ def build(url: str, **kw):
 @pytest.fixture
 async def demo_app(configure, database_url):
     await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    load_demo_seeders()
     app = build(database_url, demo=True)
     c = app.state.container
     async for s in c.db.session():
@@ -230,6 +207,7 @@ async def test_zones_and_map_layers_come_from_the_api(demo_app):
 async def test_demo_fire_runs_through_the_maps_plugin(configure, database_url):
     # No hazard override: the container's own maps adapter serves the made-up fire.
     await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    load_demo_seeders()
     app = create_app(
         make_settings(database_url, demo=True),
         alerts=FakeAlerts(),
