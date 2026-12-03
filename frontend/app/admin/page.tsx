@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { serverApi } from "@/lib/api/server";
 import { requireUser } from "@/lib/session";
 
@@ -18,15 +19,16 @@ type AdminOverview = {
   }[];
 };
 
-function shortDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleDateString() : "";
-}
-
 export default async function AdminPage() {
   const me = await requireUser();
   if (me.role !== "admin") redirect("/map");
 
   const overview = await serverApi<AdminOverview>("/api/v1/admin");
+  const t = await getTranslations("bugout");
+  const format = await getFormatter();
+  // A date in the screen's language. The server renders in UTC; a day is close enough here.
+  const shortDate = (iso: string | null) =>
+    iso ? format.dateTime(new Date(iso), { dateStyle: "medium" }) : "";
 
   // ---- server actions (the backend checks the admin role and the email) ----
   async function addInvite(formData: FormData) {
@@ -59,60 +61,56 @@ export default async function AdminPage() {
     <main className="mx-auto min-h-screen max-w-2xl p-4 sm:p-6">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-brand-700">Admin · Members</h1>
-          <p className="text-sm text-gray-500">
-            Pre-approve who can sign in. Anyone you add here can join with that
-            email; everyone else is blocked.
-          </p>
+          <h1 className="text-xl font-bold text-brand-700">{t("admin.title")}</h1>
+          <p className="text-sm text-gray-500">{t("admin.intro")}</p>
         </div>
         <Link
           href="/map"
           className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50"
         >
-          ← Map
+          {t("common.backToMap")}
         </Link>
       </header>
 
       {/* Pre-approve */}
       <section className="mt-5">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Pre-approve a member
+          {t("admin.invite.title")}
         </h2>
         <form action={addInvite} className="mt-2 flex gap-2">
           <input
             name="email"
             type="email"
             required
-            placeholder="person@example.com"
+            placeholder={t("admin.invite.placeholder")}
             className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
           />
           <button
             type="submit"
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
-            Add
+            {t("admin.invite.add")}
           </button>
         </form>
         <p className="mt-1 text-xs text-gray-500">
-          They sign in with Google using that exact email. Removing a pending
-          invite revokes access before they&apos;ve joined.
+          {t("admin.invite.help")}
         </p>
       </section>
 
       {/* Pending invites */}
       <section className="mt-6">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Pending invites ({pending.length})
+          {t("admin.pending.title", { count: pending.length })}
         </h2>
         {pending.length === 0 ? (
-          <p className="mt-2 text-sm text-gray-500">No one waiting to join.</p>
+          <p className="mt-2 text-sm text-gray-500">{t("admin.pending.empty")}</p>
         ) : (
           <ul className="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-200">
             {pending.map((i) => (
               <li key={i.id} className="flex items-center gap-3 px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 truncate">{i.email}</span>
                 <span className="flex-none text-xs text-gray-500">
-                  added {shortDate(i.createdAt)}
+                  {t("admin.pending.added", { date: shortDate(i.createdAt) })}
                 </span>
                 <form action={removeInvite} className="flex-none">
                   <input type="hidden" name="id" value={i.id} />
@@ -120,7 +118,7 @@ export default async function AdminPage() {
                     type="submit"
                     className="rounded-md px-2 py-1 text-xs text-gray-500 hover:bg-red-50 hover:text-red-600"
                   >
-                    Remove
+                    {t("admin.pending.remove")}
                   </button>
                 </form>
               </li>
@@ -132,7 +130,7 @@ export default async function AdminPage() {
       {/* Members */}
       <section className="mt-6">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Members ({userRows.length})
+          {t("admin.members.title", { count: userRows.length })}
         </h2>
         <ul className="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-200">
           {userRows.map((u) => (
@@ -140,7 +138,7 @@ export default async function AdminPage() {
               <span className="min-w-0 flex-1 truncate">
                 {u.email}
                 {u.email === me.email ? (
-                  <span className="ml-1 text-xs text-gray-500">(you)</span>
+                  <span className="ml-1 text-xs text-gray-500">{t("admin.members.you")}</span>
                 ) : null}
               </span>
               <span
@@ -151,17 +149,19 @@ export default async function AdminPage() {
                     : "bg-gray-100 text-gray-600")
                 }
               >
-                {u.role}
+                {t(`role.${u.role}`)}
               </span>
               <span className="flex-none text-xs text-gray-500">
-                joined {shortDate(u.createdAt)}
+                {t("admin.members.joined", { date: shortDate(u.createdAt) })}
               </span>
             </li>
           ))}
         </ul>
         <p className="mt-2 text-xs text-gray-500">
-          The owner{overview.ownerEmail ? ` (${overview.ownerEmail})` : ""} is always admin. You can also
-          pre-approve accounts via the <code>ALLOWED_EMAILS</code> env var.
+          {overview.ownerEmail
+            ? t("admin.members.ownerWithEmail", { email: overview.ownerEmail })
+            : t("admin.members.owner")}{" "}
+          {t.rich("admin.members.allowedEmails", { code: (chunks) => <code>{chunks}</code> })}
         </p>
       </section>
     </main>

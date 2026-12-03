@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ...domain.demo import DEMO_SCENARIO_NOTICE, demo_scenario_layers
+from ...domain.demo import DEMO_SCENARIO_NOTICE, DEMO_SCENARIO_NOTICE_KEY, demo_scenario_layers
 from ...domain.geo import annotate_evac
 from ...domain.models import FeatureCollection
 
@@ -11,6 +11,7 @@ class ScenarioHazardFeed:
     """Implements ``HazardFeed`` with fictional layers. Used only when DEMO=1."""
 
     notice = DEMO_SCENARIO_NOTICE
+    notice_key = DEMO_SCENARIO_NOTICE_KEY
 
     async def evac_zones(self) -> FeatureCollection:
         return annotate_evac(demo_scenario_layers()["evacZones"])

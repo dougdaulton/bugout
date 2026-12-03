@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
+from sane_core.i18n import translate
 
 from ...domain import views
 from ...domain.errors import ValidationFailed
@@ -62,7 +63,12 @@ async def delete_landmark(
 
 @router.get("/map-data")
 async def map_data(_: CurrentUser, service: MapData) -> dict[str, Any]:
-    return views.map_data_view(await service.snapshot())
+    snapshot = await service.snapshot()
+    body = views.map_data_view(snapshot)
+    if snapshot.notice_key:
+        # The demo's notice is shown as is, so it comes in the request's language.
+        body["notice"] = translate(snapshot.notice_key, default=snapshot.notice)
+    return body
 
 
 @router.get("/alerts")
@@ -75,7 +81,7 @@ async def alerts(
     try:
         la, ln = float(lat or ""), float(lng or "")
     except ValueError:
-        raise ValidationFailed("lat/lng required") from None
+        raise ValidationFailed("lat/lng required", key="bugout.error.location_required") from None
     geojson, summaries, error = await service.for_point(la, ln)
     return views.alerts_view(geojson, summaries, error)
 

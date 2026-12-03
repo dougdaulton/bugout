@@ -13,10 +13,12 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, FastAPI
 from fastapi.responses import JSONResponse
+from sane_core.i18n import add_catalog
 from sane_core.main import create_sane_app
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
@@ -29,6 +31,10 @@ from .errors import install_error_handlers
 from .v1 import admin, auth, data
 
 log = logging.getLogger("bugout")
+
+# Bugout's own strings (``bugout.*`` keys), one .po file per language; see
+# docs/TRANSLATIONS.md.
+LOCALES = Path(__file__).resolve().parent.parent / "locales"
 
 
 def _oauth(settings: Settings) -> OAuth | None:
@@ -49,6 +55,8 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
     """Build the app. ``overrides`` swap container parts (feeds, db) in tests."""
     settings = settings or get_settings()
     container = Container.build(settings, **overrides)
+    # Loading again (each test app) just replaces Bugout's strings.
+    add_catalog(LOCALES, domain="bugout")
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:

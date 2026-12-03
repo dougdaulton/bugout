@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
+import en from "../messages/en.json";
 import { LEVEL_GUIDE, STATUS_INFO } from "../lib/firetracker/sources";
 import { severityColor } from "../lib/hazards/alerts";
 
+const status = en.bugout.status;
+
 describe("zone status display", () => {
   it("never shows an outage as an all-clear", () => {
-    const unknown = STATUS_INFO.unknown;
-    const none = STATUS_INFO.none;
-    expect(unknown.label).not.toBe(none.label);
-    expect(unknown.color).not.toBe(none.color);
-    expect(unknown.meaning).toMatch(/can't be checked/);
-    expect(unknown.meaning).not.toMatch(/not inside/i);
+    expect(status.unknown.label).not.toBe(status.none.label);
+    expect(STATUS_INFO.unknown.color).not.toBe(STATUS_INFO.none.color);
+    expect(status.unknown.meaning).toMatch(/can't be checked/);
+    expect(status.unknown.meaning).not.toMatch(/not inside/i);
   });
 
   it("uses the official Spokane order and colors: green, yellow, red", () => {
-    expect(LEVEL_GUIDE.map((g) => g.status)).toEqual(["l1", "l2", "l3"]);
+    expect(LEVEL_GUIDE).toEqual(["l1", "l2", "l3"]);
     const hue = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
       return { r, g, b };
@@ -28,9 +29,9 @@ describe("zone status display", () => {
   });
 
   it("names every level in its label", () => {
-    expect(STATUS_INFO.l1.label).toMatch(/Level 1/);
-    expect(STATUS_INFO.l2.label).toMatch(/Level 2/);
-    expect(STATUS_INFO.l3.label).toMatch(/Level 3/);
+    expect(status.l1.label).toMatch(/Level 1/);
+    expect(status.l2.label).toMatch(/Level 2/);
+    expect(status.l3.label).toMatch(/Level 3/);
   });
 });
 
