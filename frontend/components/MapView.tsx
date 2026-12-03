@@ -29,6 +29,7 @@ import { LAYER_ID, findLayer, type MapLayers } from "@/lib/maps/layers";
 import { circleOptions, pathOptions } from "@/lib/maps/style";
 import { ACTION_BY_HAZARD, HAZARDS } from "@/lib/hazards/hazards";
 import { browserTimeZone } from "@/lib/i18n/format";
+import { isMember, type Viewer } from "@/lib/viewer";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Leaflet = any;
@@ -80,15 +81,18 @@ const KIND_GLYPH: Record<LandmarkKind, string> = {
 
 export function MapView({
   initialLandmarks,
-  currentUserId,
-  isAdmin,
+  viewer,
   zones,
   mapLayers,
   demoReset = null,
 }: {
   initialLandmarks: Landmark[];
-  currentUserId: string;
-  isAdmin: boolean;
+  /**
+   * A member, or a guest browsing the public layers. A guest's map makes no
+   * personal API calls (landmarks, status, address lookup, route check) and
+   * asks them to sign in where those features would be.
+   */
+  viewer: Viewer;
   /** Zones of concern, from GET /api/v1/zones. */
   zones: Zone[];
   /** Base map and layer styles, from GET /api/v1/map-layers (Sane's maps plugin). */
@@ -98,6 +102,9 @@ export function MapView({
 }) {
   const t = useTranslations("bugout");
   const format = useFormatter();
+  const member = isMember(viewer);
+  const currentUserId = member ? viewer.userId : null;
+  const isAdmin = member && viewer.isAdmin;
   const mapRef = useRef<Leaflet>(null);
   const LRef = useRef<Leaflet>(null);
   const fireLayerRef = useRef<Leaflet>(null);
@@ -255,6 +262,8 @@ export function MapView({
   const [graded, setGraded] = useState<LandmarkStatuses | null>(null);
   const [gradeFailed, setGradeFailed] = useState(false);
   useEffect(() => {
+    // A guest has no places, so there is nothing to grade (and no session to ask with).
+    if (!member) return;
     let alive = true;
     landmarkStatuses()
       .then((r) => {
@@ -269,7 +278,7 @@ export function MapView({
     return () => {
       alive = false;
     };
-  }, [landmarks, data]);
+  }, [member, landmarks, data]);
 
   const statuses = useMemo(
     () => graded?.statuses ?? ({} as LandmarkStatuses["statuses"]),
@@ -523,7 +532,17 @@ export function MapView({
       />
 
       {/* HOME risk banner — the at-a-glance answer */}
-      {home.has ? (
+      {!member ? (
+        <div className="absolute inset-x-0 top-0 z-[1300] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-brand-700 px-3 py-2 text-center text-sm text-white">
+          <span>{t("map.guest.banner")}</span>
+          <Link
+            href="/login"
+            className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-700 hover:bg-gray-100"
+          >
+            {t("map.guest.bannerAction")}
+          </Link>
+        </div>
+      ) : home.has ? (
         <div
           role="status"
           aria-live="polite"
@@ -666,7 +685,30 @@ export function MapView({
           </a>
         </section>
 
-        {/* Your places */}
+        {/* Your places: a guest gets the sign-in prompt instead */}
+        {!member ? (
+          <section className="mt-3" aria-labelledby="guest-places-title">
+            <h2
+              id="guest-places-title"
+              className="text-xs font-semibold uppercase tracking-wide text-gray-500"
+            >
+              {t("map.places.title")}
+            </h2>
+            <div className="mt-2 rounded-lg border border-brand-100 bg-brand-50 p-3">
+              <p className="text-sm leading-snug text-gray-700">
+                {viewer.account ? t("map.guest.notMember") : t("map.guest.placesIntro")}
+              </p>
+              {viewer.account ? null : (
+                <Link
+                  href="/login"
+                  className="mt-2 inline-block rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
+                >
+                  {t("map.guest.signIn")}
+                </Link>
+              )}
+            </div>
+          </section>
+        ) : (
         <section className="mt-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -826,6 +868,7 @@ export function MapView({
             </form>
           ) : null}
         </section>
+        )}
 
         {/* Overlays */}
         <section className="mt-4">
@@ -877,8 +920,8 @@ export function MapView({
           ) : null}
         </section>
 
-        {/* Route danger — only useful with 2+ places */}
-        {landmarks.length >= 2 ? (
+        {/* Route danger — only useful with 2+ places (a member's) */}
+        {member && landmarks.length >= 2 ? (
         <section className="mt-4">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
             {t("map.route.title")}

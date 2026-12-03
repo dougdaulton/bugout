@@ -1,19 +1,24 @@
 import { signOut } from "@/lib/actions";
 import { serverApi } from "@/lib/api/server";
 import { fetchMapLayers, fetchZones } from "@/lib/api/map";
-import { requireUser, signInProviders } from "@/lib/session";
+import { getSessionState, signInProviders } from "@/lib/session";
 import { getTranslations } from "next-intl/server";
 import { resetInterval } from "@/lib/demo";
 import type { Landmark } from "@/lib/api/landmarks";
+import { isMember, viewerOf } from "@/lib/viewer";
 import { MapView } from "@/components/MapView";
 import { DeviceFrame } from "@/components/DeviceFrame";
 
 export const dynamic = "force-dynamic";
 
+// Open to everyone: a visitor sees the public layers (fire, evacuation zones,
+// alerts) and a prompt to sign in where their own places would be; a member
+// sees their places too. Only a member's page asks for landmarks.
 export default async function MapPage() {
-  const user = await requireUser();
+  const viewer = viewerOf(await getSessionState());
+  const member = isMember(viewer);
   const [initial, zones, mapLayers, providers] = await Promise.all([
-    serverApi<Landmark[]>("/api/v1/landmarks"),
+    member ? serverApi<Landmark[]>("/api/v1/landmarks") : Promise.resolve([] as Landmark[]),
     fetchZones(),
     fetchMapLayers(),
     signInProviders(),
@@ -28,13 +33,13 @@ export default async function MapPage() {
     <main className="h-screen w-screen overflow-hidden">
       <DeviceFrame
         signOut={signOut}
-        userEmail={user.email}
-        isAdmin={user.role === "admin"}
+        signedIn={member || viewer.account !== null}
+        userEmail={member ? viewer.email : viewer.account?.email}
+        isAdmin={member && viewer.isAdmin}
       >
         <MapView
           initialLandmarks={initial}
-          currentUserId={user.id}
-          isAdmin={user.role === "admin"}
+          viewer={viewer}
           zones={zones}
           mapLayers={mapLayers}
           demoReset={demoReset}

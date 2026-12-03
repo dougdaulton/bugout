@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { signOut } from "@/lib/actions";
@@ -84,6 +85,13 @@ export default async function LoginPage({
             ) : null}
           </div>
         )}
+
+        {/* Browsing needs no account: the map's public layers are open to everyone. */}
+        <p className="mt-4 text-center text-sm">
+          <Link href="/map" className="font-medium text-brand-700 underline hover:text-brand-600">
+            {t("login.viewMap")}
+          </Link>
+        </p>
 
         <p className="mt-6 text-center text-xs text-gray-500">
           {t("login.disclaimer")}{" "}

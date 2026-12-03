@@ -185,12 +185,95 @@ async def test_status_map_alerts_geocode_route(demo_app):
         assert (await c.post("/api/v1/route-danger", json={})).status_code == 422
 
 
+# The map's public reads: anyone may make them, signed in or not.
+PUBLIC_READS = [
+    ("GET", "/api/v1/zones", None),
+    ("GET", "/api/v1/map-layers", None),
+    ("GET", "/api/v1/map-data", None),
+    ("GET", "/api/v1/alerts?lat=47.6&lng=-117.4", None),
+]
+# Everything personal, plus the lookups that call paid or limited services.
+MEMBERS_ONLY = [
+    ("GET", "/api/v1/landmarks", None),
+    ("POST", "/api/v1/landmarks", {"name": "X", "kind": "place", "lat": 47.6, "lng": -117.4}),
+    ("GET", "/api/v1/landmarks/status", None),
+    ("PATCH", "/api/v1/landmarks/some-id", {"name": "Y"}),
+    ("DELETE", "/api/v1/landmarks/some-id", None),
+    ("GET", "/api/v1/geocode?q=Main", None),
+    ("POST", "/api/v1/route-danger", {"fromId": "a", "toId": "b"}),
+    ("GET", "/api/v1/membership", None),
+    ("GET", "/api/v1/admin", None),
+    ("GET", "/api/v1/admin/connections", None),
+]
+
+
+async def _call(c: httpx.AsyncClient, method: str, path: str, body) -> httpx.Response:
+    # Sane's CSRF check wants the site's own Origin on a write.
+    return await c.request(method, path, json=body, headers={"Origin": ORIGIN})
+
+
+async def test_signed_out_visitors_browse_the_public_map(demo_app):
+    async with client(demo_app) as c:
+        for method, path, body in PUBLIC_READS:
+            r = await _call(c, method, path, body)
+            assert r.status_code == 200, (path, r.text)
+        for method, path, body in MEMBERS_ONLY:
+            r = await _call(c, method, path, body)
+            assert r.status_code == 401, (method, path, r.status_code)
+            assert r.json()["error"] == "not_authenticated"
+        assert "sane_session" not in c.cookies
+
+        # Public data only: the layers and alerts, nothing about a group or a person.
+        md = (await c.get("/api/v1/map-data")).json()
+        layers = {"evacZones", "firePerimeters", "fireLocations"}
+        assert set(md) == layers | {"fetchedAt", "errors", "notice"}
+        assert md["evacZones"]["features"][0]["properties"]["__level"] == 3
+        al = (await c.get("/api/v1/alerts", params={"lat": 47.6, "lng": -117.4})).json()
+        assert set(al) == {"geojson", "alerts"}
+        assert (await c.get("/api/v1/alerts")).status_code == 422
+        bad = await c.get("/api/v1/alerts", params={"lat": "nan", "lng": -117.4})
+        assert bad.status_code == 422
+        assert (await c.get("/api/v1/alerts", params={"lat": 95, "lng": 0})).status_code == 422
+
+
+async def test_signed_out_reads_touch_no_group(live_app):
+    # Not a demo: the public reads never make or read Bugout's group.
+    async with client(live_app) as c:
+        for method, path, body in PUBLIC_READS:
+            assert (await _call(c, method, path, body)).status_code == 200, path
+    assert live_app.state.container._group_id is None
+
+
+async def test_public_reads_are_limited_per_visitor(configure, database_url):
+    # A demo not seeded yet: the public reads need no group, so they answer anyway.
+    await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    app = build(
+        database_url, demo=True, rate_limit_alerts="2/minute", rate_limit_map_data="3/minute"
+    )
+    try:
+        async with client(app) as c:
+            for _ in range(2):
+                assert (await c.get(PUBLIC_READS[3][1])).status_code == 200
+            r = await c.get(PUBLIC_READS[3][1])
+            assert r.status_code == 429 and r.json()["error"] == "rate_limited"
+            assert int(r.headers["Retry-After"]) >= 1
+            for _ in range(3):
+                assert (await c.get("/api/v1/map-data")).status_code == 200
+            assert (await c.get("/api/v1/map-data")).status_code == 429
+            # The fixed reads have no limit of their own.
+            for _ in range(5):
+                assert (await c.get("/api/v1/zones")).status_code == 200
+    finally:
+        await app.state.container.close()
+
+
+def test_a_bad_rate_limit_setting_fails_at_startup():
+    with pytest.raises(ValueError):
+        Settings(_env_file=None, rate_limit_alerts="lots")
+
+
 async def test_zones_and_map_layers_come_from_the_api(demo_app):
     async with client(demo_app) as c:
-        assert (await c.get("/api/v1/zones")).status_code == 401
-        assert (await c.get("/api/v1/map-layers")).status_code == 401
-        await demo_login(c)
-
         zones = (await c.get("/api/v1/zones")).json()
         assert zones[0]["id"] == "spokane" and zones[0]["hazards"] == ["wildfire"]
         assert len({z["id"] for z in zones}) == len(zones) > 1
@@ -464,6 +547,9 @@ async def test_signed_in_but_not_a_member(live_app):
         assert r.status_code == 403 and r.json()["error"] == "not_a_member"
         assert (await c.get("/api/v1/landmarks")).status_code == 403
         assert (await c.get("/api/v1/admin")).status_code == 403
+        # They can still browse the public map, like anyone signed out.
+        for method, path, body in PUBLIC_READS:
+            assert (await _call(c, method, path, body)).status_code == 200, path
 
 
 async def test_google_keeps_its_registered_callback_path(configure, database_url):

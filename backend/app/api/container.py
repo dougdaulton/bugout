@@ -14,6 +14,7 @@ from ..adapters.sql.connections import OPENROUTESERVICE, AppApiKey
 from ..adapters.sql.database import Database
 from ..adapters.sql.groups import ensure_group, find_demo_group
 from ..adapters.standalone.feeds import (
+    CachedAlertFeed,
     NominatimGeocoder,
     NwsAlertFeed,
     OpenRouteServiceRouter,
@@ -81,7 +82,9 @@ class Container:
             http=http,
             hazards=maps,
             route_check=maps,
-            alerts=NwsAlertFeed(http, nws_ua),
+            # Anyone may read alerts (no sign-in), so a short cache by point
+            # keeps visitors from each costing an NWS call.
+            alerts=CachedAlertFeed(NwsAlertFeed(http, nws_ua), settings.feed_cache_seconds),
             geocoder=NominatimGeocoder(http, settings.http_user_agent),
             # The key is the app's openrouteservice Connection, read per call.
             router=OpenRouteServiceRouter(http, AppApiKey(db, OPENROUTESERVICE)),
