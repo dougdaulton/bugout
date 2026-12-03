@@ -76,6 +76,20 @@ for (const theme of THEMES) {
       await expectNoViolations(page, testInfo, `login-notice-${theme}`);
     });
 
+    test("map, browsing without an account", async ({ page }, testInfo) => {
+      await page.goto("/map");
+      await expect(page.getByRole("region", { name: /Map of evacuation zones/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Sign in or create an account" })).toBeVisible();
+      await expect(page.getByRole("note")).toContainText("DEMO", { timeout: 20_000 });
+      await expectNoViolations(page, testInfo, `map-guest-${theme}`);
+    });
+
+    test("preparedness, without an account", async ({ page }, testInfo) => {
+      await page.goto("/prepare");
+      await expect(page.getByRole("heading", { name: "Preparedness", level: 1 })).toBeVisible();
+      await expectNoViolations(page, testInfo, `prepare-guest-${theme}`);
+    });
+
     test("sign-in link page", async ({ page }, testInfo) => {
       await page.goto("/auth/verify?token=not-a-real-token");
       await expect(page.getByRole("button", { name: "Sign in to Bugout" })).toBeVisible();

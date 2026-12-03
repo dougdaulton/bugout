@@ -1,9 +1,10 @@
 # Bugout
 
-Personal wildfire + evacuation-zone map for the Spokane area. Sign in, drop your
-own landmarks (home, rally points, people), and see at a glance which evacuation
-zone each one is in, color-graded by level, plus a driving-route "is the way out
-safe?" check.
+Personal wildfire + evacuation-zone map for the Spokane area. Anyone can open
+the map and browse active fires, evacuation zones and alerts without an
+account. Sign in to drop your own landmarks (home, rally points, people) and see
+at a glance which evacuation zone each one is in, color-graded by level, plus a
+driving-route "is the way out safe?" check.
 
 > **Planning aid only, not an official alert tool.** For life-safety, rely on
 > **Alert Spokane / CodeRed** and **Watch Duty**. Spokane's own evacuation map
@@ -50,9 +51,19 @@ All of the logic is Python. The screens are a thin Next.js app.
 
 ### What it does
 
+- **Browse without an account:** `/map` and `/prepare` open for anyone. A
+  visitor sees the public layers (active fire, evacuation zones and their
+  levels, NWS alerts), the zone guide and the planning-aid warning; where their
+  own places would be, the map asks them to sign in or create an account. The
+  API answers those reads (`/api/v1/zones`, `/map-layers`, `/map-data`,
+  `/alerts`) signed out, from server-side caches and with a per-visitor rate
+  limit (`RATE_LIMIT_MAP_DATA`, `RATE_LIMIT_ALERTS`, default 60 a minute and
+  1000 an hour). Everything personal stays signed-in only (below).
 - **Sign-in** with Google or an emailed link (sane-core's), invite-gated: the
   owner is admin, others get in only if invited or on `ALLOWED_EMAILS`. Each
-  person sees their own landmarks, plus any the admin shares.
+  person sees their own landmarks, plus any the admin shares. Landmarks, the
+  address lookup and the route check (which call paid or rate-limited outside
+  services) and `/admin` need a member's sign-in.
 - **Landmarks** (`home`, `rally`, `person`, `place`), each graded by the zone it
   sits in: **green** Level 1 Ready, **yellow** Level 2 Set, **red** Level 3 Go,
   **slate** no active order. If the evacuation data can't be loaded, places show
@@ -77,9 +88,9 @@ Every pull request runs [CI](.github/workflows/ci.yml):
   step (`python -m app.cli db upgrade`) + `alembic check` on an empty
   Postgres, so a model change without a migration fails.
 - **Screens:** type-check, ESLint, a production build, and browser smoke tests
-  (Playwright) against demo mode: sign-in, the Level 2 banner, the
-  outage-reads-as-unknown banner, adding and deleting a place, and the sign-in
-  link page.
+  (Playwright) against demo mode: browsing the map signed out, sign-in, the
+  Level 2 banner, the outage-reads-as-unknown banner, adding and deleting a
+  place, and the sign-in link page.
 - **Images:** both Docker images build.
 - **Sane's shared gates** (copies of tortu-ai/sane's reusable workflows,
   `.github/workflows/sane-*.yml`):
@@ -90,8 +101,8 @@ Every pull request runs [CI](.github/workflows/ci.yml):
   - **Licences:** no GPL or AGPL dependency, Python or Node.
   - **Tenant isolation:** the tests marked `isolation` (`pytest -m isolation`):
     one group's landmarks never reach another group.
-  - **Accessibility:** axe-core at WCAG 2.1 AA on the login, map, preparedness
-    and admin screens, light and dark, in demo mode (`pnpm test:a11y`).
+  - **Accessibility:** axe-core at WCAG 2.1 AA on the login, map (signed out
+    and in), preparedness and admin screens, light and dark, in demo mode (`pnpm test:a11y`).
 - **Publishing** (`publish.yml`, on main): Security again plus a Trivy scan of
   both images, failing on HIGH or CRITICAL vulnerabilities that have a fix,
   before the images are pushed.

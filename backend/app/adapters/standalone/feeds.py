@@ -6,12 +6,18 @@ The fire and evacuation layers are read through Sane's maps plugin instead
 
 from __future__ import annotations
 
+import asyncio
+import time
+from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 import httpx
 
 from ...domain.catalog import BBOX
 from ...domain.models import GeoCandidate, LngLat, RouteResult
+from ...domain.ports import AlertFeed
 
 
 class NwsAlertFeed:
@@ -33,6 +39,91 @@ class NwsAlertFeed:
             raise RuntimeError(f"NWS HTTP {res.status_code}")
         feats = res.json().get("features")
         return feats if isinstance(feats, list) else []
+
+
+@dataclass
+class _CachedAlerts:
+    expires_at: float
+    features: list[dict[str, Any]] | None = None
+    error: Exception | None = None
+
+
+class CachedAlertFeed:
+    """A short server-side cache in front of an alert feed.
+
+    Anyone may read alerts without signing in, and the map asks for them
+    wherever it is centred, so many visitors at the same spot share one
+    upstream call per ``ttl_seconds``. Points are rounded to ``precision``
+    decimal places (3 is about 100 m) and the feed is asked about the rounded
+    point. A failure is kept for ``error_ttl_seconds`` so an outage isn't
+    retried on every request. Concurrent misses for one point make one call.
+    At most ``max_entries`` points are kept (least recently used go first).
+    ``ttl_seconds`` 0 turns the cache off.
+    """
+
+    def __init__(
+        self,
+        feed: AlertFeed,
+        ttl_seconds: float,
+        *,
+        error_ttl_seconds: float = 10.0,
+        precision: int = 3,
+        max_entries: int = 512,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.feed = feed
+        self.ttl = ttl_seconds
+        self.error_ttl = min(error_ttl_seconds, ttl_seconds)
+        self.precision = precision
+        self.max_entries = max_entries
+        self.clock = clock
+        self._entries: OrderedDict[tuple[float, float], _CachedAlerts] = OrderedDict()
+        self._locks: dict[tuple[float, float], asyncio.Lock] = {}
+
+    def _fresh(self, key: tuple[float, float]) -> _CachedAlerts | None:
+        entry = self._entries.get(key)
+        if entry is None:
+            return None
+        if entry.expires_at <= self.clock():
+            del self._entries[key]
+            return None
+        self._entries.move_to_end(key)
+        return entry
+
+    def _store(self, key: tuple[float, float], entry: _CachedAlerts) -> None:
+        self._entries[key] = entry
+        self._entries.move_to_end(key)
+        while len(self._entries) > self.max_entries:
+            self._entries.popitem(last=False)
+
+    @staticmethod
+    def _answer(entry: _CachedAlerts) -> list[dict[str, Any]]:
+        if entry.error is not None:
+            raise entry.error
+        return list(entry.features or [])
+
+    async def active_alerts(self, lat: float, lng: float) -> list[dict[str, Any]]:
+        if self.ttl <= 0:
+            return await self.feed.active_alerts(lat, lng)
+        key = (round(lat, self.precision), round(lng, self.precision))
+        if (entry := self._fresh(key)) is not None:
+            return self._answer(entry)
+        lock = self._locks.setdefault(key, asyncio.Lock())
+        try:
+            async with lock:
+                # Another request may have filled it while this one waited.
+                if (entry := self._fresh(key)) is not None:
+                    return self._answer(entry)
+                try:
+                    features = await self.feed.active_alerts(*key)
+                except Exception as exc:
+                    self._store(key, _CachedAlerts(self.clock() + self.error_ttl, error=exc))
+                    raise
+                self._store(key, _CachedAlerts(self.clock() + self.ttl, features=features))
+                return list(features)
+        finally:
+            if not lock.locked():
+                self._locks.pop(key, None)
 
 
 class NominatimGeocoder:

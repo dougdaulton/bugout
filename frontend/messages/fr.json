@@ -11,7 +11,8 @@
     "common": {
       "backToMap": "← Carte",
       "signOut": "Se déconnecter",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "signIn": "Se connecter"
     },
     "language": {
       "label": "Langue",
@@ -43,7 +44,8 @@
       "signedInAs": "Connecté en tant que {email}.",
       "demo": {
         "note": "Données fictives, réinitialisées {every} · vous vous connectez en tant qu'administrateur du groupe de démonstration."
-      }
+      },
+      "viewMap": "Voir la carte sans se connecter →"
     },
     "verify": {
       "intro": "Appuyez sur le bouton pour terminer la connexion. Le lien ne fonctionne qu’une fois."
@@ -492,7 +494,14 @@
         "route": "échec de la vérification de l’itinéraire : {message}"
       },
       "demoLabel": "DÉMO",
-      "demoReset": "Les données sont réinitialisées {every}"
+      "demoReset": "Les données sont réinitialisées {every}",
+      "guest": {
+        "banner": "👀 Vous consultez la carte en direct en tant qu’invité. Connectez-vous pour ajouter votre domicile et savoir s’il est menacé.",
+        "bannerAction": "Se connecter →",
+        "signIn": "Se connecter ou créer un compte",
+        "placesIntro": "Connectez-vous ou créez un compte pour enregistrer votre domicile, vos points de ralliement et vos proches, voir dans quelle zone d’évacuation se trouve chacun et vérifier si votre itinéraire de sortie est sûr.",
+        "notMember": "Ce compte ne figure pas encore sur la liste d’invitations de ce Bugout. Demandez une invitation à son propriétaire pour enregistrer vos propres lieux."
+      }
     },
     "signIn": {
       "enterAdmin": "Entrer en tant qu'administrateur",

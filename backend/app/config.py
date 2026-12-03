@@ -13,6 +13,7 @@ from functools import lru_cache
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sane_core.security.ratelimit import rate_limit
 
 
 class Settings(BaseSettings):
@@ -52,6 +53,14 @@ class Settings(BaseSettings):
     contact_email: str | None = None  # appended to the NWS User-Agent when set
     feed_cache_seconds: int = 60
 
+    # The map's public reads (no sign-in needed): per-visitor limits on the two
+    # that reach outside services, by client IP (Sane's rate limiter; behind a
+    # proxy, Sane's TRUSTED_PROXIES must name it). Limits in the `limits`
+    # notation Sane uses, e.g. "60/minute;1000/hour". The zones list and the
+    # layer styles are fixed and served by the screens' server, so they have none.
+    rate_limit_map_data: str = "60/minute;1000/hour"
+    rate_limit_alerts: str = "60/minute;1000/hour"
+
     @field_validator("database_url")
     @classmethod
     def _async_driver(cls, v: str) -> str:
@@ -59,6 +68,13 @@ class Settings(BaseSettings):
         for prefix in ("postgres://", "postgresql://"):
             if v.startswith(prefix):
                 return "postgresql+asyncpg://" + v[len(prefix) :]
+        return v
+
+    @field_validator("rate_limit_map_data", "rate_limit_alerts")
+    @classmethod
+    def _limit(cls, v: str) -> str:
+        # Sane parses a literal limit when the dependency is made; a bad one fails here.
+        rate_limit("bugout.settings", v)
         return v
 
     @field_validator("demo", "demo_scenario", mode="before")

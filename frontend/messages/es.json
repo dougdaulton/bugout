@@ -11,7 +11,8 @@
     "common": {
       "backToMap": "← Mapa",
       "signOut": "Cerrar sesión",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "signIn": "Iniciar sesión"
     },
     "language": {
       "label": "Idioma",
@@ -43,7 +44,8 @@
       "signedInAs": "Sesión iniciada como {email}.",
       "demo": {
         "note": "Datos ficticios, se restablecen {every} · entras como administrador del grupo de demostración."
-      }
+      },
+      "viewMap": "Ver el mapa sin iniciar sesión →"
     },
     "verify": {
       "intro": "Pulsa el botón para terminar de iniciar sesión. El enlace funciona una sola vez."
@@ -492,7 +494,14 @@
         "route": "no se pudo comprobar la ruta: {message}"
       },
       "demoLabel": "DEMO",
-      "demoReset": "Los datos se restablecen {every}"
+      "demoReset": "Los datos se restablecen {every}",
+      "guest": {
+        "banner": "👀 Estás viendo el mapa en vivo como invitado. Inicia sesión para añadir tu casa y ver si está en riesgo.",
+        "bannerAction": "Iniciar sesión →",
+        "signIn": "Iniciar sesión o crear una cuenta",
+        "placesIntro": "Inicia sesión o crea una cuenta para guardar tu casa, tus puntos de encuentro y a tus personas, ver en qué zona de evacuación está cada uno y comprobar si tu ruta de salida es segura.",
+        "notMember": "Esta cuenta aún no está en la lista de invitados de este Bugout. Pide una invitación a su propietario para guardar tus propios lugares."
+      }
     },
     "signIn": {
       "enterAdmin": "Entrar como administrador",

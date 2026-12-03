@@ -7,7 +7,8 @@
     "common": {
       "backToMap": "← Map",
       "signOut": "Sign out",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "signIn": "Sign in"
     },
     "language": {
       "label": "Language",
@@ -39,7 +40,8 @@
       "signedInAs": "Signed in as {email}.",
       "demo": {
         "note": "Fictional data, reset {every} · you sign in as the demo group's admin."
-      }
+      },
+      "viewMap": "View the map without signing in →"
     },
     "verify": {
       "intro": "Press the button to finish signing in. The link works once."
@@ -488,7 +490,14 @@
         "route": "route check failed: {message}"
       },
       "demoLabel": "DEMO",
-      "demoReset": "Data resets {every}"
+      "demoReset": "Data resets {every}",
+      "guest": {
+        "banner": "👀 You're browsing the live map as a guest. Sign in to add your home and see if it's at risk.",
+        "bannerAction": "Sign in →",
+        "signIn": "Sign in or create an account",
+        "placesIntro": "Sign in or create an account to save your home, rally points and people, see which evacuation zone each one is in, and check whether your way out is safe.",
+        "notMember": "This account isn't on this Bugout's invite list yet. Ask its owner for an invite to save your own places."
+      }
     },
     "signIn": {
       "enterAdmin": "Enter as Admin",

@@ -4,9 +4,11 @@ Orientation for a coding agent picking up this repo.
 
 ## What this is
 
-**Bugout** — a personal wildfire + evacuation-zone map for the Spokane area. Sign in with
-Google, drop landmarks (home, rally points, people), and see at a glance which evacuation zone
-each sits in (color-graded by level), plus a driving-route "is the way out safe?" check.
+**Bugout** — a personal wildfire + evacuation-zone map for the Spokane area. Anyone can browse
+the map (fire, evacuation zones, alerts) without an account. Sign in with Google to drop
+landmarks (home, rally points, people) and see at a glance which evacuation zone each sits in
+(color-graded by level), plus a driving-route "is the way out safe?" check. Which API routes are
+public and which need a member is set in `backend/app/api/v1/data.py` (its docstring).
 **Planning aid only — not an official alert tool** (for life-safety, defer to Alert
 Spokane/CodeRed and Watch Duty). See [`README.md`](./README.md) for the full feature list and
 env setup.
