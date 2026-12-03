@@ -70,16 +70,23 @@ for (const theme of THEMES) {
       await expectNoViolations(page, testInfo, `login-${theme}`);
     });
 
-    test("login, an expired sign-in link", async ({ page }, testInfo) => {
-      await page.goto("/login?error=Verification");
-      await expect(page.getByText("expired or was already used")).toBeVisible();
-      await expectNoViolations(page, testInfo, `login-error-${theme}`);
+    test("login, a sign-in notice", async ({ page }, testInfo) => {
+      await page.goto("/login?notice=oauth_invalid");
+      await expect(page.getByText("Google sign-in expired")).toBeVisible();
+      await expectNoViolations(page, testInfo, `login-notice-${theme}`);
     });
 
     test("sign-in link page", async ({ page }, testInfo) => {
-      await page.goto("/login/verify?token=not-a-real-token");
+      await page.goto("/auth/verify?token=not-a-real-token");
       await expect(page.getByRole("button", { name: "Sign in to Bugout" })).toBeVisible();
       await expectNoViolations(page, testInfo, `verify-${theme}`);
+    });
+
+    test("sign-in link page, an expired link", async ({ page }, testInfo) => {
+      await page.goto("/auth/verify?token=not-a-real-token");
+      await page.getByRole("button", { name: "Sign in to Bugout" }).click();
+      await expect(page.getByText("expired or was already used")).toBeVisible();
+      await expectNoViolations(page, testInfo, `verify-expired-${theme}`);
     });
   });
 
