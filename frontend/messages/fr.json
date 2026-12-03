@@ -70,6 +70,23 @@
         "owner": "La personne propriétaire est toujours administratrice.",
         "ownerWithEmail": "La personne propriétaire ({email}) est toujours administratrice.",
         "allowedEmails": "Vous pouvez aussi approuver des comptes avec la variable d’environnement <code>ALLOWED_EMAILS</code>."
+      },
+      "keys": {
+        "title": "Clés de service",
+        "notSet": "non définie",
+        "notUsed": "pas encore utilisée",
+        "health": {
+          "ok": "ok",
+          "degraded": "dégradée",
+          "failed": "en échec"
+        },
+        "used": "utilisée le {date}",
+        "newKeyFor": "Nouvelle clé pour {label}",
+        "replacePlaceholder": "Collez une nouvelle clé pour la remplacer",
+        "placeholder": "Collez la clé",
+        "replace": "Remplacer",
+        "save": "Enregistrer",
+        "help": "Les clés sont stockées chiffrées (Sane Connections) et ne sont plus jamais affichées. Sans la clé openrouteservice, la vérification d'itinéraire trace une ligne droite."
       }
     },
     "frame": {

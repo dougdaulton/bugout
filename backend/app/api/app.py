@@ -29,6 +29,7 @@ from sqlalchemy import text
 
 from .. import __version__
 from ..adapters.sql import demo_seed  # noqa: F401  (registers Bugout's demo seeder)
+from ..adapters.sql.connections import seed_from_env
 from ..config import Settings, get_settings
 from ..domain import views
 from .container import Container
@@ -75,6 +76,11 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
                 result = await seed_demo(s)
                 if result.created:
                     log.info("demo data seeded")
+        # Service keys are Sane Connections; a key still only in the
+        # environment becomes one on first start (see adapters/sql/connections.py).
+        await seed_from_env(
+            container.db, {"OPENROUTESERVICE_API_KEY": settings.openrouteservice_api_key}
+        )
         yield
         await container.close()
 

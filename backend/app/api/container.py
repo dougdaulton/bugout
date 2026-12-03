@@ -10,6 +10,7 @@ from sane_core.config import get_settings as sane_settings
 from sane_core.demo import DEMO_GROUP_SLUG
 
 from ..adapters.sane.maps import MapsHazardFeed, bugout_layers, register_layers
+from ..adapters.sql.connections import OPENROUTESERVICE, AppApiKey
 from ..adapters.sql.database import Database
 from ..adapters.sql.groups import ensure_group, find_group
 from ..adapters.standalone.feeds import (
@@ -49,9 +50,11 @@ class Container:
 
     @classmethod
     def build(cls, settings: Settings, **overrides: object) -> Container:
-        http = httpx.AsyncClient(
-            timeout=httpx.Timeout(15.0), headers={"User-Agent": settings.http_user_agent}
-        )
+        http = overrides.get("http")
+        if not isinstance(http, httpx.AsyncClient):
+            http = httpx.AsyncClient(
+                timeout=httpx.Timeout(15.0), headers={"User-Agent": settings.http_user_agent}
+            )
         nws_ua = settings.http_user_agent
         if settings.contact_email:
             nws_ua = (
@@ -59,6 +62,9 @@ class Container:
                 if nws_ua.endswith(")")
                 else f"{nws_ua} ({settings.contact_email})"
             )
+        db = overrides.get("db")
+        if not isinstance(db, Database):
+            db = Database(settings.database_url)
         # The fire and evac layers live on Sane's maps plugin: live feeds, or the
         # demo's made-up fire served through the same plugin.
         scenario = settings.demo and settings.demo_scenario
@@ -71,13 +77,14 @@ class Container:
         )
         parts: dict[str, object] = dict(
             settings=settings,
-            db=Database(settings.database_url),
+            db=db,
             http=http,
             hazards=maps,
             route_check=maps,
             alerts=NwsAlertFeed(http, nws_ua),
             geocoder=NominatimGeocoder(http, settings.http_user_agent),
-            router=OpenRouteServiceRouter(http, settings.openrouteservice_api_key),
+            # The key is the app's openrouteservice Connection, read per call.
+            router=OpenRouteServiceRouter(http, AppApiKey(db, OPENROUTESERVICE)),
             policy=access_policy(settings, sane_settings()),
         )
         parts.update(overrides)

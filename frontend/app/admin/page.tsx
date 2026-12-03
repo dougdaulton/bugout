@@ -19,11 +19,26 @@ type AdminOverview = {
   }[];
 };
 
+type AppConnection = {
+  name: string;
+  label: string;
+  type: string;
+  configured: boolean;
+  health: "unknown" | "ok" | "degraded" | "failed" | null;
+  lastUsedAt: string | null;
+  updatedAt: string | null;
+  seedEnv: string | null;
+  editable: boolean;
+};
+
 export default async function AdminPage() {
   const me = await requireUser();
   if (me.role !== "admin") redirect("/map");
 
-  const overview = await serverApi<AdminOverview>("/api/v1/admin");
+  const [overview, keys] = await Promise.all([
+    serverApi<AdminOverview>("/api/v1/admin"),
+    serverApi<{ connections: AppConnection[] }>("/api/v1/admin/connections"),
+  ]);
   const t = await getTranslations("bugout");
   const format = await getFormatter();
   // A date in the screen's language. The server renders in UTC; a day is close enough here.
@@ -51,6 +66,20 @@ export default async function AdminPage() {
         method: "DELETE",
       }).catch(() => {});
     }
+    revalidatePath("/admin");
+  }
+
+  async function setServiceKey(formData: FormData) {
+    "use server";
+    const name = String(formData.get("name") ?? "");
+    const apiKey = String(formData.get("apiKey") ?? "").trim();
+    if (!name || !apiKey) return;
+    await serverApi(`/api/v1/admin/connections/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      body: { apiKey },
+    }).catch(() => {
+      /* not an admin, or an empty key: nothing changes */
+    });
     revalidatePath("/admin");
   }
 
@@ -163,6 +192,68 @@ export default async function AdminPage() {
             : t("admin.members.owner")}{" "}
           {t.rich("admin.members.allowedEmails", { code: (chunks) => <code>{chunks}</code> })}
         </p>
+      </section>
+
+      {/* Service keys: the app's Sane Connections */}
+      <section className="mt-6">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+          {t("admin.keys.title")}
+        </h2>
+        <ul className="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-200">
+          {keys.connections.map((k) => (
+            <li key={`${k.type}:${k.name}`} className="px-3 py-2 text-sm">
+              <div className="flex items-center gap-3">
+                <span className="min-w-0 flex-1 truncate">{k.label}</span>
+                <span
+                  className={
+                    "flex-none rounded-full px-2 py-0.5 text-xs font-semibold " +
+                    (!k.configured
+                      ? "bg-gray-100 text-gray-600"
+                      : k.health === "failed"
+                        ? "bg-red-50 text-red-700"
+                        : k.health === "ok"
+                          ? "bg-green-50 text-green-700"
+                          : "bg-gray-100 text-gray-600")
+                  }
+                >
+                  {!k.configured
+                    ? t("admin.keys.notSet")
+                    : !k.health || k.health === "unknown"
+                      ? t("admin.keys.notUsed")
+                      : t(`admin.keys.health.${k.health}`)}
+                </span>
+                {k.lastUsedAt ? (
+                  <span className="flex-none text-xs text-gray-500">
+                    {t("admin.keys.used", { date: shortDate(k.lastUsedAt) })}
+                  </span>
+                ) : null}
+              </div>
+              {k.editable ? (
+                <form action={setServiceKey} className="mt-2 flex gap-2">
+                  <input type="hidden" name="name" value={k.name} />
+                  <input
+                    name="apiKey"
+                    type="password"
+                    required
+                    autoComplete="off"
+                    aria-label={t("admin.keys.newKeyFor", { label: k.label })}
+                    placeholder={
+                      k.configured ? t("admin.keys.replacePlaceholder") : t("admin.keys.placeholder")
+                    }
+                    className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50"
+                  >
+                    {k.configured ? t("admin.keys.replace") : t("admin.keys.save")}
+                  </button>
+                </form>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-gray-500">{t("admin.keys.help")}</p>
       </section>
     </main>
   );
