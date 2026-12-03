@@ -27,6 +27,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    # pip-audit (the Security job) audits this environment through its pip,
+    # and uv venvs have none. Sane carries it the same way, via pip-audit.
+    "pip>=26.3",
     "pytest>=8.2",
     "ruff>=0.6",
 ]
@@ -55,6 +58,8 @@ packages = ["app"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# `pytest -m isolation` is the tenant isolation suite (CI job "Tenant isolation").
+markers = ["isolation: tenant isolation probes, run on their own in CI"]
 filterwarnings = ["ignore::DeprecationWarning:authlib.*"]
 
 [tool.ruff]
