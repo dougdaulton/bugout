@@ -133,7 +133,7 @@ export function PrepareView({ zones }: { zones: Zone[] }) {
             }
           >
             {z.label}
-            <span className="ml-1 text-xs opacity-70">{z.region}</span>
+            <span className="ml-1 text-xs opacity-80">{z.region}</span>
           </button>
         ))}
       </div>
@@ -151,7 +151,7 @@ export function PrepareView({ zones }: { zones: Zone[] }) {
             title={t(`hazard.${h}.blurb`)}
           >
             {HAZARDS[h].icon} {t(`hazard.${h}.label`)}
-            <span className="ml-0.5 rounded bg-white/25 px-1 text-[10px]">
+            <span className="ml-0.5 rounded bg-black/25 px-1 text-[10px]">
               {t(`action.${ACTION_BY_HAZARD[h]}`)}
             </span>
           </span>
