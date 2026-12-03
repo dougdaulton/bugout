@@ -1,21 +1,36 @@
 import { redirect } from "next/navigation";
-import { getCurrentUser, signInProviders } from "@/lib/session";
+import { signOut } from "@/lib/actions";
+import { getSessionState, signInProviders } from "@/lib/session";
+import { DemoSignIn, EmailSignIn } from "@/components/SignIn";
+
+// Why the visitor is back here: Sane's sign-in notices, plus Bugout's own.
+const NOTICES: Record<string, string> = {
+  not_a_member: "That account isn't on the invite list yet.",
+  signup_closed: "That account isn't on the invite list yet.",
+  oauth_cancelled: "Google sign-in was cancelled.",
+  oauth_invalid: "Google sign-in expired. Please try again.",
+  oauth_rejected: "Google couldn't confirm that account. Please try again.",
+  account_deleted: "That account has been deleted.",
+};
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; verify?: string }>;
+  searchParams: Promise<{ notice?: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (user) redirect("/map");
+  const session = await getSessionState();
+  if (session.kind === "member") redirect("/map");
+  // Signed in, but not a member of this Bugout: offer to sign out.
+  const account = session.kind === "not_a_member" ? session.user : null;
   const sp = await searchParams;
+  const notice = sp.notice ? (NOTICES[sp.notice] ?? "Sign-in failed. Please try again.") : null;
 
-  // Sign-in is handled by the Python backend; these forms post straight to it
-  // (proxied under /api) and it redirects back here or to /map.
+  // Sign-in is sane-core's (/api/v1/auth/*, proxied under /api); the page
+  // shows the methods its /providers answer says are on.
   const providers = await signInProviders();
-  const DEMO_MODE = providers.demo;
-  const googleSignInEnabled = providers.google;
-  const emailSignInEnabled = providers.email;
+  const DEMO_MODE = providers.demo !== null;
+  const googleSignInEnabled = providers.oauth.includes("google");
+  const emailSignInEnabled = providers.magic_link;
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-brand-600 p-6">
@@ -28,86 +43,42 @@ export default async function LoginPage({
             : "Sign in to manage your landmarks and evacuation status."}
         </p>
 
-        {sp.error ? (
-          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {sp.error === "AccessDenied"
-              ? "That account isn't on the invite list yet."
-              : sp.error === "RateLimited"
-                ? "Too many sign-in emails from here. Wait a few minutes and try again."
-                : sp.error === "Verification"
-                  ? "That sign-in link has expired or was already used. Ask for a new one."
-                  : "Sign-in failed. Please try again."}
-          </p>
+        {notice ? (
+          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{notice}</p>
         ) : null}
-        {sp.verify ? (
-          <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
-            Check your email for a sign-in link.
-          </p>
+        {account ? (
+          <form action={signOut} className="mt-3 text-sm text-gray-600">
+            Signed in as {account.email}.{" "}
+            <button type="submit" className="underline">
+              Sign out
+            </button>
+          </form>
         ) : null}
 
         {DEMO_MODE ? (
           <div className="mt-6 space-y-3">
-            <form action="/api/v1/auth/demo" method="post">
-              <input type="hidden" name="username" value="demo" />
-              <input type="hidden" name="password" value="demo" />
-              <button
-                type="submit"
-                className="w-full rounded-lg bg-brand-600 px-4 py-2.5 font-medium text-white hover:bg-brand-700"
-              >
-                Enter as Admin
-              </button>
-            </form>
-            <form action="/api/v1/auth/demo" method="post">
-              <input type="hidden" name="username" value="user" />
-              <input type="hidden" name="password" value="demo" />
-              <button
-                type="submit"
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 font-medium text-gray-700 shadow-sm hover:bg-gray-50"
-              >
-                Enter as Member
-              </button>
-            </form>
+            <DemoSignIn />
             <p className="text-center text-xs text-gray-500">
-              Fictional demo data · logins: <b>demo</b>/<b>demo</b> (admin),{" "}
-              <b>user</b>/<b>demo</b> (member)
+              Fictional demo data · you sign in as the demo group&apos;s admin.
             </p>
           </div>
         ) : (
           <div className="mt-6 space-y-3">
             {googleSignInEnabled ? (
-              <form action="/api/v1/auth/google/login" method="get">
-                <input type="hidden" name="next" value="/map" />
-                <button
-                  type="submit"
-                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 font-medium text-gray-700 shadow-sm hover:bg-gray-50"
-                >
-                  Continue with Google
-                </button>
-              </form>
+              <a
+                href="/api/v1/auth/oauth/google/authorize?next=%2Fmap"
+                className="block w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-center font-medium text-gray-700 shadow-sm hover:bg-gray-50"
+              >
+                Continue with Google
+              </a>
             ) : null}
 
-            {emailSignInEnabled ? (
-              <form action="/api/v1/auth/magic-link" method="post" className="space-y-2">
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  placeholder="you@example.com"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base outline-none focus:border-brand-500"
-                />
-                <button
-                  type="submit"
-                  className="w-full rounded-lg bg-brand-600 px-4 py-2.5 font-medium text-white hover:bg-brand-700"
-                >
-                  Email me a sign-in link
-                </button>
-              </form>
-            ) : null}
+            {emailSignInEnabled ? <EmailSignIn /> : null}
 
             {!googleSignInEnabled && !emailSignInEnabled ? (
               <p className="text-sm text-gray-500">
                 No sign-in method is configured. Set AUTH_GOOGLE_ID/SECRET (or
-                RESEND_API_KEY) in your environment.
+                RESEND_API_KEY) in the API&apos;s environment.
               </p>
             ) : null}
           </div>
