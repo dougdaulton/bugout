@@ -245,8 +245,11 @@ async def test_signed_out_reads_touch_no_group(live_app):
 
 
 async def test_public_reads_are_limited_per_visitor(configure, database_url):
-    await configure(DEMO="false", AUTH_MAGIC_LINK_ENABLED="false")
-    app = build(database_url, rate_limit_alerts="2/minute", rate_limit_map_data="3/minute")
+    # A demo not seeded yet: the public reads need no group, so they answer anyway.
+    await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    app = build(
+        database_url, demo=True, rate_limit_alerts="2/minute", rate_limit_map_data="3/minute"
+    )
     try:
         async with client(app) as c:
             for _ in range(2):
