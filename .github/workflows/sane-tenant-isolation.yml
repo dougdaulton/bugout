@@ -1,5 +1,5 @@
 # Vendored from tortu-ai/sane, .github/workflows/tenant-isolation.yml
-# at tag core/v1.1.0a1 (commit b4a708b66cada6f590168fcb3638cf000b75f814).
+# at tag core/v1.1.0a2 (commit 9e861f26d492bfc54f3bbfd71a7982a0d41c9176).
 #
 # tortu-ai/sane is private and owned by another account, and GitHub lets a
 # workflow call a reusable workflow in a private repo only from a repo with
