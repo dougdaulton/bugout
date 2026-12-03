@@ -1,14 +1,26 @@
-"""The HTTP layer over a real (migrated) database, with fake upstream feeds."""
+"""The HTTP layer over a real (migrated) database, with fake upstream feeds.
+
+Sign-in is Sane's (``/api/v1/auth/*``, the ``sane_session`` cookie); Bugout
+answers who may use it (``/api/v1/membership``) and everything else.
+"""
 
 from __future__ import annotations
 
-import re
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from sane_core.auth.models import User
+from sane_core.auth.service import create_session, create_user
+from sane_core.config import get_settings as sane_settings
+from sane_core.database import reset_engine
+from sane_core.demo import seed_demo
+from sane_core.plugins import loader as plugin_loader
+from sane_core.plugins.builtin.oauth_connect import magic_link as sane_magic_link
+from sane_core.security.ratelimit import reset_rate_limits
+from sqlalchemy import func, select
 
-from app.adapters.sql.demo_seed import seed_demo
-from app.adapters.standalone.feeds import LogMailer
+from app import sane_env
 from app.api import create_app
 from app.config import Settings
 
@@ -16,46 +28,94 @@ from .fakes import FakeAlerts, FakeGeocoder, FakeHazards, FakeRouter
 
 pytestmark = pytest.mark.anyio
 
+ORIGIN = "http://testserver"
+
 
 def make_settings(url: str, **kw) -> Settings:
-    base = dict(
-        database_url=url, auth_url="http://testserver", auth_secret="test", feed_cache_seconds=0
-    )
-    base.update(kw)
-    return Settings(_env_file=None, **base)
+    return Settings(_env_file=None, database_url=url, feed_cache_seconds=0, **kw)
 
 
 @pytest.fixture
-async def demo_app(database_url):
-    settings = make_settings(database_url, demo=True)
-    app = create_app(
-        settings,
+async def configure(monkeypatch, database_url):
+    """Set Sane's settings for one test: its database, plus the given env."""
+
+    async def go(**env: str) -> None:
+        monkeypatch.setenv("DATABASE_URL", database_url)
+        monkeypatch.setenv("APP_BASE_URL", ORIGIN)
+        monkeypatch.setenv("ALLOWED_ORIGINS", ORIGIN)
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+        sane_settings.cache_clear()
+        await reset_engine()
+        reset_rate_limits()
+        sane_magic_link.reset_rate_limiters()
+
+    yield go
+    await reset_engine()
+    sane_settings.cache_clear()
+
+
+def build(url: str, **kw):
+    return create_app(
+        make_settings(url, **kw),
         hazards=FakeHazards(),
         alerts=FakeAlerts(),
         geocoder=FakeGeocoder(),
         router=FakeRouter(),
-        mailer=LogMailer(),
     )
+
+
+@pytest.fixture
+async def demo_app(configure, database_url):
+    await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    app = build(database_url, demo=True)
     c = app.state.container
-    group = await c.group_id()
     async for s in c.db.session():
-        assert await seed_demo(s, tenant_id=group, persona_id="default")
+        assert (await seed_demo(s)).created
     async for s in c.db.session():
-        assert not await seed_demo(s, tenant_id=group, persona_id="default")  # idempotent
+        assert not (await seed_demo(s)).created  # idempotent
+    yield app
+    await c.close()
+
+
+@pytest.fixture
+async def live_app(configure, database_url):
+    """Not a demo: Google off, emailed links on (printed to the log)."""
+    await configure(
+        DEMO="false",
+        AUTH_MAGIC_LINK_ENABLED="true",
+        MAGIC_LINK_PROVIDER="console",
+        SIGNUP_MODE="allowlist",
+        SIGNUP_ALLOWED_EMAILS="owner@example.com,friend@example.com",
+    )
+    app = build(database_url, owner_email="Owner@Example.com")
     yield app
     await app.state.container.close()
 
 
 def client(app) -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://testserver", follow_redirects=False
+        transport=httpx.ASGITransport(app=app), base_url=ORIGIN, follow_redirects=False
     )
 
 
-async def login(c: httpx.AsyncClient, username: str) -> None:
-    r = await c.post("/api/v1/auth/demo", data={"username": username, "password": "demo"})
-    assert r.status_code == 303 and r.headers["location"] == "/map"
+async def demo_login(c: httpx.AsyncClient) -> None:
+    r = await c.post("/api/v1/auth/demo")
+    assert r.status_code == 200 and r.json()["email"] == "demo@example.com"
     assert "sane_session" in c.cookies
+
+
+async def sign_in_as(app, c: httpx.AsyncClient, email: str, *, create: bool = False) -> str:
+    """Open a Sane session for ``email`` directly (as a finished sign-in would)."""
+    async for s in app.state.container.db.session():
+        user = await s.scalar(select(User).where(func.lower(User.email) == email))
+        if user is None and create:
+            user = await create_user(s, email=email, email_verified=True)
+        assert user is not None
+        _, token = await create_session(s, user=user)
+        user_id = user.id
+    c.cookies.set("sane_session", token)
+    return user_id
 
 
 async def test_health_and_envelope(demo_app):
@@ -65,19 +125,22 @@ async def test_health_and_envelope(demo_app):
         assert r.status_code == 401
         body = r.json()
         assert body["error"] == "not_authenticated" and body["message"] and body["trace_id"]
-        assert (await c.get("/api/v1/auth/providers")).json() == {
-            "demo": True,
-            "google": False,
-            "email": False,
-        }
+        assert (await c.get("/api/v1/membership")).status_code == 401
+        providers = (await c.get("/api/v1/auth/providers")).json()
+        assert providers["demo"] is not None
+        assert providers["password"] is False and providers["magic_link"] is False
+        assert providers["oauth"] == []
 
 
 async def test_demo_login_and_landmarks(demo_app):
     async with client(demo_app) as admin, client(demo_app) as member:
-        await login(admin, "demo")
-        await login(member, "user")
+        await demo_login(admin)
+        maya = await sign_in_as(demo_app, member, "demo2@example.com")
         me = (await member.get("/api/v1/auth/me")).json()
-        assert me["id"] == "demo-user-1" and me["role"] == "member"
+        assert me["id"] == maya and me["display_name"] == "Maya Chen"
+        ms = (await member.get("/api/v1/membership")).json()
+        assert ms["userId"] == maya and ms["role"] == "member" and ms["groupId"]
+        assert (await admin.get("/api/v1/membership")).json()["role"] == "admin"
 
         mine = (await member.get("/api/v1/landmarks")).json()
         assert {lm["name"] for lm in mine if not lm["shared"]} == {
@@ -96,7 +159,7 @@ async def test_demo_login_and_landmarks(demo_app):
         )
         assert r.status_code == 201
         new = r.json()
-        assert new["shared"] is False and new["userId"] == "demo-user-1"
+        assert new["shared"] is False and new["userId"] == maya
 
         bad = await member.post("/api/v1/landmarks", json={"name": "", "kind": "home"})
         assert bad.status_code == 422 and bad.json()["error"] == "validation_error"
@@ -118,7 +181,7 @@ async def test_demo_login_and_landmarks(demo_app):
 
 async def test_status_map_alerts_geocode_route(demo_app):
     async with client(demo_app) as c:
-        await login(c, "demo")
+        await demo_login(c)
         lms = (await c.get("/api/v1/landmarks")).json()
         status = (await c.get("/api/v1/landmarks/status")).json()
         assert set(status["statuses"]) == {lm["id"] for lm in lms}
@@ -144,18 +207,87 @@ async def test_status_map_alerts_geocode_route(demo_app):
         assert (await c.post("/api/v1/route-danger", json={})).status_code == 422
 
 
+async def test_zones_and_map_layers_come_from_the_api(demo_app):
+    async with client(demo_app) as c:
+        assert (await c.get("/api/v1/zones")).status_code == 401
+        assert (await c.get("/api/v1/map-layers")).status_code == 401
+        await demo_login(c)
+
+        zones = (await c.get("/api/v1/zones")).json()
+        assert zones[0]["id"] == "spokane" and zones[0]["hazards"] == ["wildfire"]
+        assert len({z["id"] for z in zones}) == len(zones) > 1
+        assert set(zones[0]) == {"id", "label", "region", "lat", "lng", "zoom", "hazards"}
+
+        layers = (await c.get("/api/v1/map-layers")).json()
+        assert layers["tiles"]["url"] and layers["tiles"]["attribution"]
+        ids = [layer["id"] for layer in layers["layers"]]
+        assert ids == ["evac-zones", "fire-perimeters", "fire-locations"]
+        evac = layers["layers"][0]
+        assert evac["style"]["colorProperty"] == "__level"
+        assert set(evac["style"]["colorMap"]) == {"1", "2", "3"}
+
+
+async def test_demo_fire_runs_through_the_maps_plugin(configure, database_url):
+    # No hazard override: the container's own maps adapter serves the made-up fire.
+    await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    app = create_app(
+        make_settings(database_url, demo=True),
+        alerts=FakeAlerts(),
+        geocoder=FakeGeocoder(),
+        router=FakeRouter(),
+    )
+    async for s in app.state.container.db.session():
+        assert (await seed_demo(s)).created
+    try:
+        async with client(app) as c:
+            await demo_login(c)
+            md = (await c.get("/api/v1/map-data")).json()
+            assert md["errors"] == [] and "Not real" in md["notice"]
+            assert md["evacZones"]["features"][0]["properties"]["__level"] in (1, 2, 3)
+            status = (await c.get("/api/v1/landmarks/status")).json()
+            assert status["home"]["status"] == "l2"
+
+            spokane = [
+                lm for lm in (await c.get("/api/v1/landmarks")).json() if 47 < lm["lat"] < 48
+            ]
+            lms = {lm["name"]: lm["id"] for lm in spokane}
+            body = {"fromId": lms["Home"], "toId": lms["Family rally point"]}
+            rd = (await c.post("/api/v1/route-danger", json=body)).json()
+            # Leaving home means leaving its Level 2 zone; the route check says so.
+            assert rd["missingLayers"] == [] and rd["worst"] in ("l2", "l3")
+            assert rd["activeEvacZones"]
+
+            layers = (await c.get("/api/v1/map-layers")).json()["layers"]
+            assert all(layer["fetchedAt"] for layer in layers)
+    finally:
+        await app.state.container.close()
+
+
+async def test_the_maps_plugin_is_turned_on(demo_app):
+    # Pinned in [tool.sane.plugins], so the plugin host loads it and mounts its routes.
+    status = plugin_loader.get_status("maps")
+    assert status is not None and status.state.value == "loaded", status
+    async with client(demo_app) as c:
+        # Its own routes need a Sane sign-in (B3); Bugout serves the layers itself.
+        r = await c.get("/api/v1/plugins/maps/layers")
+    assert r.status_code == 401 and r.json()["error"] == "not_authenticated"
+
+
 async def test_admin_invites(demo_app):
     async with client(demo_app) as admin, client(demo_app) as member:
-        await login(admin, "admin")
-        await login(member, "member")
+        await demo_login(admin)
+        await sign_in_as(demo_app, member, "demo2@example.com")
         assert (await member.get("/api/v1/admin")).status_code == 403
         ov = (await admin.get("/api/v1/admin")).json()
         assert len(ov["members"]) == 6 and len(ov["pendingInvites"]) == 2
+        assert {m["name"] for m in ov["members"]} >= {"Dana Ops (Demo Admin)", "Maya Chen"}
 
         r = await admin.post("/api/v1/admin/invites", json={"email": "New@Example.com"})
         assert r.status_code == 201 and r.json()["email"] == "new@example.com"
         r = await admin.post("/api/v1/admin/invites", json={"email": "new@example.com"})
         assert r.status_code == 200 and r.json() == {"added": False}
+        r = await admin.post("/api/v1/admin/invites", json={"email": "demo3@example.com"})
+        assert r.json() == {"added": False}  # already a member
         r = await admin.post("/api/v1/admin/invites", json={"email": "nope"})
         assert r.status_code == 422
 
@@ -166,16 +298,17 @@ async def test_admin_invites(demo_app):
         )
         assert (await admin.delete(f"/api/v1/admin/invites/{invite_id}")).status_code == 204
         assert len((await admin.get("/api/v1/admin")).json()["pendingInvites"]) == 2
+        assert (await admin.delete("/api/v1/admin/invites/not-one")).status_code == 204
 
 
 async def test_logout_revokes_session(demo_app):
     async with client(demo_app) as c:
-        await login(c, "demo")
+        await demo_login(c)
         token = c.cookies["sane_session"]
-        r = await c.post("/api/v1/auth/logout")
-        assert r.status_code == 303 and r.headers["location"] == "/login"
+        assert (await c.post("/api/v1/auth/logout")).status_code == 204
         c.cookies.set("sane_session", token)  # replaying the old cookie must fail
         assert (await c.get("/api/v1/auth/me")).status_code == 401
+        assert (await c.get("/api/v1/landmarks")).status_code == 401
 
 
 async def test_health(demo_app):
@@ -186,82 +319,143 @@ async def test_health(demo_app):
         assert (await c.get("/healthz")).status_code == 404
 
 
-async def test_demo_login_rejects_bad_credentials(demo_app):
-    async with client(demo_app) as c:
-        r = await c.post("/api/v1/auth/demo", data={"username": "demo", "password": "x"})
-        assert r.headers["location"] == "/login?error=CredentialsSignin"
-        r = await c.post("/api/v1/auth/demo", data={"username": "root"})
-        assert r.headers["location"] == "/login?error=CredentialsSignin"
+class Outbox:
+    """Sane's magic-link sender, swapped for one that keeps the links."""
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+
+    async def send(self, to: str, link: str) -> None:
+        self.sent.append((to, link))
 
 
-async def test_magic_link_flow(database_url):
-    mailer = LogMailer()
-    settings = make_settings(database_url, owner_email="owner@example.com")
-    app = create_app(settings, hazards=FakeHazards(), mailer=mailer)
+@pytest.fixture
+def outbox(monkeypatch) -> Outbox:
+    box = Outbox()
+    monkeypatch.setattr(sane_magic_link, "get_magic_link_provider", lambda _settings: box)
+    return box
+
+
+def _emailed_token(outbox: Outbox, email: str) -> str:
+    sent = [link for to, link in outbox.sent if to == email.strip().lower()]
+    assert sent, f"no link sent to {email}"
+    link = sent[-1]
+    assert link.startswith(f"{ORIGIN}/auth/verify?token=")
+    return parse_qs(urlsplit(link).query)["token"][0]
+
+
+async def _magic_sign_in(c: httpx.AsyncClient, outbox: Outbox, email: str) -> httpx.Response:
+    r = await c.post("/api/v1/auth/magic-link/request", json={"email": email})
+    assert r.status_code == 202
+    token = _emailed_token(outbox, email)
+    return await c.post("/api/v1/auth/magic-link/verify", json={"token": token})
+
+
+async def test_magic_link_owner_allowlist_and_invites(live_app, outbox):
+    async with client(live_app) as owner, client(live_app) as friend, client(live_app) as new:
+        # Demo sign-in doesn't exist outside demo mode.
+        assert (await owner.post("/api/v1/auth/demo")).status_code == 404
+
+        r = await _magic_sign_in(owner, outbox, "Owner@Example.com")
+        assert r.status_code == 200 and r.json()["email"] == "owner@example.com"
+        assert (await owner.get("/api/v1/membership")).json()["role"] == "admin"
+
+        r = await _magic_sign_in(friend, outbox, "friend@example.com")
+        assert r.status_code == 200
+        assert (await friend.get("/api/v1/membership")).json()["role"] == "member"
+        assert (await friend.get("/api/v1/landmarks")).json() == []
+
+        # Not on the allowlist and not invited: Sane won't make the account.
+        r = await _magic_sign_in(new, outbox, "new@example.com")
+        assert r.status_code == 403 and r.json()["error"] == "signup_not_allowed"
+
+        # An invite to Bugout's group lets them sign up, and in.
+        r = await owner.post("/api/v1/admin/invites", json={"email": "new@example.com"})
+        assert r.status_code == 201
+        r = await _magic_sign_in(new, outbox, "new@example.com")
+        assert r.status_code == 200
+        assert (await new.get("/api/v1/membership")).json()["role"] == "member"
+        ov = (await owner.get("/api/v1/admin")).json()
+        assert ov["pendingInvites"] == []
+        assert {m["email"] for m in ov["members"]} == {
+            "owner@example.com",
+            "friend@example.com",
+            "new@example.com",
+        }
+        assert (
+            next(m for m in ov["members"] if m["email"] == "owner@example.com")["role"] == "admin"
+        )
+
+
+async def test_magic_link_is_single_use(live_app, outbox):
+    async with client(live_app) as c:
+        r = await c.post("/api/v1/auth/magic-link/request", json={"email": "owner@example.com"})
+        token = _emailed_token(outbox, "owner@example.com")
+        assert (await c.get("/api/v1/auth/me")).status_code == 401  # the link alone signs no one in
+        r = await c.post("/api/v1/auth/magic-link/verify", json={"token": token})
+        assert r.status_code == 200
+        r = await c.post("/api/v1/auth/magic-link/verify", json={"token": token})
+        assert r.status_code == 401
+
+
+async def test_signed_in_but_not_a_member(live_app):
+    async with client(live_app) as c:
+        await sign_in_as(live_app, c, "outsider@example.com", create=True)
+        assert (await c.get("/api/v1/auth/me")).status_code == 200
+        r = await c.get("/api/v1/membership")
+        assert r.status_code == 403 and r.json()["error"] == "not_a_member"
+        assert (await c.get("/api/v1/landmarks")).status_code == 403
+        assert (await c.get("/api/v1/admin")).status_code == 403
+
+
+async def test_google_keeps_its_registered_callback_path(configure, database_url):
+    await configure(
+        DEMO="false", AUTH_GOOGLE_ENABLED="true", AUTH_GOOGLE_CLIENT_ID="test-client-id",
+        AUTH_GOOGLE_CLIENT_SECRET="test-client-secret",
+    )  # fmt: skip
+    app = build(database_url)
     try:
         async with client(app) as c:
-            # Demo login doesn't exist outside demo mode.
-            assert (await c.post("/api/v1/auth/demo", data={"username": "demo"})).status_code == 404
-
-            r = await c.post("/api/v1/auth/magic-link", data={"email": "stranger@example.com"})
-            assert r.headers["location"] == "/login?verify=1" and mailer.sent == []
-
-            r = await c.post("/api/v1/auth/magic-link", data={"email": "Owner@Example.com"})
-            assert r.headers["location"] == "/login?verify=1" and len(mailer.sent) == 1
-            token = re.search(r"token=([0-9a-f]{64})", mailer.sent[0]["html"]).group(1)
-
-            # The emailed link opens a confirm page and doesn't use the token.
-            assert f"/login/verify?token={token}" in mailer.sent[0]["html"]
-            r = await c.get("/api/v1/auth/magic-link/consume", params={"token": token})
-            assert r.status_code == 303 and r.headers["location"] == f"/login/verify?token={token}"
-            assert (await c.get("/api/v1/auth/me")).status_code == 401
-
-            r = await c.post("/api/v1/auth/magic-link/consume", data={"token": token})
-            assert r.status_code == 303 and r.headers["location"] == "/map"
-            me = (await c.get("/api/v1/auth/me")).json()
-            assert me["email"] == "owner@example.com" and me["role"] == "admin"
-
-            r = await c.post("/api/v1/auth/magic-link/consume", data={"token": token})
-            assert r.headers["location"] == "/login?error=Verification"  # single use
+            providers = (await c.get("/api/v1/auth/providers")).json()
+            assert [p["id"] if isinstance(p, dict) else p for p in providers["oauth"]] == ["google"]
+            r = await c.get("/api/v1/auth/oauth/google/authorize", params={"next": "/map"})
+            assert r.status_code in (302, 303, 307)
+            query = parse_qs(urlsplit(r.headers["location"]).query)
+            assert query["redirect_uri"] == [f"{ORIGIN}/api/auth/callback/google"]
+            # The old path answers with Sane's callback (no state: back to sign-in).
+            r = await c.get("/api/auth/callback/google")
+            assert r.status_code in (302, 303, 307)
+            assert r.headers["location"].startswith("/login?notice=")
     finally:
         await app.state.container.close()
 
 
-async def test_magic_link_limits(database_url):
-    mailer = LogMailer()
-    settings = make_settings(
-        database_url,
-        owner_email="owner@example.com",
-        magic_link_max_per_email=2,
-        magic_link_max_per_ip=4,
-    )
-    app = create_app(settings, hazards=FakeHazards(), mailer=mailer)
-    try:
-        async with client(app) as c:
-            for _ in range(3):
-                r = await c.post("/api/v1/auth/magic-link", data={"email": "owner@example.com"})
-                assert r.headers["location"] == "/login?verify=1"
-            # Past the per-address limit nothing is sent, but the answer is the same.
-            assert len(mailer.sent) == 2
-            r = await c.post("/api/v1/auth/magic-link", data={"email": "other@example.com"})
-            assert r.headers["location"] == "/login?verify=1"
-            # The fifth request from one client in the window is refused.
-            r = await c.post("/api/v1/auth/magic-link", data={"email": "other@example.com"})
-            assert r.headers["location"] == "/login?error=RateLimited"
-    finally:
-        await app.state.container.close()
+def test_sane_settings_from_bugout_names():
+    env = {
+        "AUTH_URL": "https://bugout.example/some/path",
+        "AUTH_GOOGLE_ID": "id",
+        "AUTH_GOOGLE_SECRET": "secret",
+        "RESEND_API_KEY": "key",
+        "OWNER_EMAIL": "Owner@Example.com",
+        "ALLOWED_EMAILS": "a@example.com, owner@example.com",
+    }
+    out = sane_env.sane_settings(env)
+    assert out["AUTH_GOOGLE_ENABLED"] == "true" and out["AUTH_GOOGLE_CLIENT_ID"] == "id"
+    assert out["AUTH_MAGIC_LINK_ENABLED"] == "true" and out["AUTH_PASSWORD_ENABLED"] == "false"
+    assert out["APP_BASE_URL"] == out["ALLOWED_ORIGINS"] == "https://bugout.example"
+    assert out["SIGNUP_MODE"] == "allowlist"
+    assert out["SIGNUP_ALLOWED_EMAILS"] == "owner@example.com,a@example.com"
 
+    demo = sane_env.sane_settings({**env, "DEMO": "1"})
+    assert demo["AUTH_GOOGLE_ENABLED"] == demo["AUTH_MAGIC_LINK_ENABLED"] == "false"
+    bare = sane_env.sane_settings({})
+    assert bare["SIGNUP_MODE"] == "invite_only"
+    # No Resend key: the link goes to the log in development, nowhere in production.
+    assert bare["AUTH_MAGIC_LINK_ENABLED"] == "true" and bare["MAGIC_LINK_PROVIDER"] == "console"
+    prod = sane_env.sane_settings({"ENV": "production"})
+    assert prod["AUTH_MAGIC_LINK_ENABLED"] == "false" and prod["MAGIC_LINK_PROVIDER"] == "resend"
 
-async def test_google_login_not_configured(demo_app):
-    async with client(demo_app) as c:
-        assert (await c.get("/api/v1/auth/google/login")).status_code == 404
-        r = await c.get("/api/auth/callback/google")
-        assert r.headers["location"] == "/login?error=Configuration"
-
-
-def test_https_needs_a_real_secret():
-    with pytest.raises(ValueError, match="AUTH_SECRET"):
-        Settings(_env_file=None, auth_url="https://bugout.example")
-    assert Settings(
-        _env_file=None, auth_url="https://bugout.example", auth_secret="x"
-    ).cookie_secure
+    # A Sane name set on its own wins over Bugout's.
+    target = {**env, "SIGNUP_MODE": "open"}
+    sane_env.apply(target)
+    assert target["SIGNUP_MODE"] == "open" and target["AUTH_GOOGLE_CLIENT_ID"] == "id"

@@ -58,9 +58,11 @@ test("adding a place by tapping the map lists it with a status", async ({ page }
 });
 
 test("the sign-in link page doesn't sign in until its button is pressed", async ({ page }) => {
-  await page.goto("/login/verify?token=not-a-real-token");
+  await page.goto("/auth/verify?token=not-a-real-token");
   await expect(page.getByRole("button", { name: "Sign in to Bugout" })).toBeVisible();
+  await expect(page).toHaveURL(/\/auth\/verify\?token=/);
   await page.getByRole("button", { name: "Sign in to Bugout" }).click();
-  await expect(page).toHaveURL(/\/login\?error=Verification$/);
   await expect(page.getByText("expired or was already used")).toBeVisible();
+  await page.goto("/map");
+  await expect(page).toHaveURL(/\/login$/); // still signed out
 });

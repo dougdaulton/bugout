@@ -46,18 +46,42 @@ class Scope:
 
 
 @dataclass(frozen=True)
+class Account:
+    """A signed-in account, as the sign-in provider (Sane) knows it.
+
+    ``email_verified`` is True when an identity provider or an emailed link
+    proved the person owns ``email``; only then can the email join them.
+    """
+
+    id: str
+    email: str | None
+    name: str | None = None
+    email_verified: bool = False
+
+
+@dataclass(frozen=True)
 class Principal:
-    """The signed-in user. Same fields as Sane's ``UserPublic`` plus a role."""
+    """A member of Bugout's group: the signed-in account plus its role there."""
 
     id: str
     email: str | None
     name: str | None
-    image: str | None
     role: Role = "member"
 
     @property
     def is_admin(self) -> bool:
         return self.role == "admin"
+
+
+MembershipStatus = Literal["approved", "pending", "removed"]
+
+
+@dataclass(frozen=True)
+class Membership:
+    """One account's place in Bugout's group (Sane's membership)."""
+
+    role: Role
+    status: MembershipStatus
 
 
 @dataclass
@@ -139,11 +163,12 @@ class Member:
 
 @dataclass
 class Invite:
+    """An open invitation (a pre-approved email) to join Bugout's group."""
+
     id: str
     email: str
     invited_by: str | None
-    accepted_at: datetime | None = None
-    accepted_by_user_id: str | None = None
+    role: Role = "member"
     created_at: datetime | None = None
 
 

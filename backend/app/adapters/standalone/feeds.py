@@ -1,86 +1,17 @@
-"""Public data feeds: ArcGIS (evac + fire), NWS alerts, Nominatim, OpenRouteService, Resend."""
+"""Public services over HTTP: NWS alerts, Nominatim, OpenRouteService.
+
+The fire and evacuation layers are read through Sane's maps plugin instead
+(``adapters/sane/maps.py``).
+"""
 
 from __future__ import annotations
 
-import asyncio
-import time
-from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
 
-from ...domain.catalog import BBOX, SOURCES
-from ...domain.geo import annotate_evac
-from ...domain.models import FeatureCollection, GeoCandidate, LngLat, RouteResult
-
-
-class _TTLCache:
-    """One value per key, held for ``ttl`` seconds; concurrent callers share one fetch."""
-
-    def __init__(self, ttl: float) -> None:
-        self.ttl = ttl
-        self._data: dict[str, tuple[float, Any]] = {}
-        self._locks: dict[str, asyncio.Lock] = {}
-
-    async def get(self, key: str, fetch: Callable[[], Awaitable[Any]]) -> Any:
-        if self.ttl <= 0:
-            return await fetch()
-        lock = self._locks.setdefault(key, asyncio.Lock())
-        async with lock:
-            hit = self._data.get(key)
-            if hit and time.monotonic() - hit[0] < self.ttl:
-                return hit[1]
-            value = await fetch()
-            self._data[key] = (time.monotonic(), value)
-            return value
-
-
-class ArcGisHazardFeed:
-    """Live layers from ArcGIS feature services, as GeoJSON."""
-
-    def __init__(self, client: httpx.AsyncClient, cache_seconds: float = 60) -> None:
-        self.client = client
-        self.cache = _TTLCache(cache_seconds)
-
-    async def query(self, url: str, use_bbox: bool) -> FeatureCollection:
-        params = {
-            "where": "1=1",
-            "outFields": "*",
-            "outSR": "4326",
-            "f": "geojson",
-            "returnGeometry": "true",
-        }
-        if use_bbox:
-            params.update(
-                geometry=f"{BBOX.west},{BBOX.south},{BBOX.east},{BBOX.north}",
-                geometryType="esriGeometryEnvelope",
-                inSR="4326",
-                spatialRel="esriSpatialRelIntersects",
-            )
-        res = await self.client.get(url.rstrip("/") + "/query", params=params)
-        if res.status_code >= 400:
-            raise RuntimeError(f"ArcGIS HTTP {res.status_code}")
-        body = res.json()
-        if isinstance(body, dict) and body.get("error"):
-            raise RuntimeError("ArcGIS error")
-        feats = body.get("features") if isinstance(body, dict) else None
-        return {"type": "FeatureCollection", "features": feats if isinstance(feats, list) else []}
-
-    async def evac_zones(self) -> FeatureCollection:
-        return await self.cache.get("evac", lambda: self._evac())
-
-    async def _evac(self) -> FeatureCollection:
-        return annotate_evac(await self.query(SOURCES["evac_zones"], use_bbox=False))
-
-    async def fire_perimeters(self) -> FeatureCollection:
-        return await self.cache.get(
-            "perims", lambda: self.query(SOURCES["fire_perimeters"], use_bbox=True)
-        )
-
-    async def fire_locations(self) -> FeatureCollection:
-        return await self.cache.get(
-            "locs", lambda: self.query(SOURCES["fire_locations"], use_bbox=True)
-        )
+from ...domain.catalog import BBOX
+from ...domain.models import GeoCandidate, LngLat, RouteResult
 
 
 class NwsAlertFeed:
@@ -170,32 +101,3 @@ class OpenRouteServiceRouter:
             )
         except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
             return None  # the domain falls back to a straight line
-
-
-class ResendMailer:
-    URL = "https://api.resend.com/emails"
-
-    def __init__(self, client: httpx.AsyncClient, api_key: str, sender: str) -> None:
-        self.client = client
-        self.api_key = api_key
-        self.sender = sender
-
-    async def send(self, *, to: str, subject: str, html: str) -> None:
-        res = await self.client.post(
-            self.URL,
-            headers={"Authorization": f"Bearer {self.api_key}"},
-            json={"from": self.sender, "to": [to], "subject": subject, "html": html},
-        )
-        if res.status_code >= 400:
-            raise RuntimeError(f"Resend HTTP {res.status_code}")
-
-
-class LogMailer:
-    """Dev fallback when no mail key is set: prints the link instead of sending it."""
-
-    def __init__(self) -> None:
-        self.sent: list[dict[str, str]] = []
-
-    async def send(self, *, to: str, subject: str, html: str) -> None:
-        self.sent.append({"to": to, "subject": subject, "html": html})
-        print(f"[mail:dev] to={to} subject={subject!r}\n{html}")

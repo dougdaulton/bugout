@@ -1,4 +1,4 @@
-"""Landmarks, live map layers, alerts, address lookup and the route-danger check."""
+"""Landmarks, zones, live map layers, alerts, address lookup and the route-danger check."""
 
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ from typing import Any
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from ...adapters.sane import maps
 from ...domain import views
+from ...domain.catalog import ZONES
 from ...domain.errors import ValidationFailed
 from ..deps import Alerts, CurrentUser, Geocode, Landmarks, MapData, RouteDanger, TenantScope
 
@@ -58,6 +60,18 @@ async def delete_landmark(
 ) -> Response:
     await landmarks.delete(scope, user, landmark_id)
     return Response(status_code=204)
+
+
+@router.get("/zones")
+async def zones(_: CurrentUser) -> list[dict[str, Any]]:
+    """The zones of concern: the one list, which the zone pickers read."""
+    return views.zones_view(ZONES)
+
+
+@router.get("/map-layers")
+async def map_layers(_: CurrentUser) -> dict[str, Any]:
+    """Base map tiles and the fire and evac layers' styles and legends, from the maps plugin."""
+    return maps.layers_view()
 
 
 @router.get("/map-data")
