@@ -15,12 +15,9 @@ from app.api import create_app
 from app.api.app import LOCALES
 from app.domain.demo import DEMO_SCENARIO_NOTICE, DEMO_SCENARIO_NOTICE_KEY
 
-from . import test_api
+from .conftest import load_demo_seeders
 from .fakes import FakeAlerts, FakeGeocoder, FakeRouter
 from .test_api import client, demo_login, make_settings
-
-# test_api's fixture that points Sane's settings at the test database.
-configure = test_api.configure
 
 pytestmark = pytest.mark.anyio
 
@@ -61,6 +58,7 @@ def test_the_demo_notice_has_a_string():
 async def scenario_app(configure, database_url):
     """The demo, with its made-up fire served through the maps plugin."""
     await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    load_demo_seeders()
     register_layers(bugout_layers(scenario=True))
     app = create_app(
         make_settings(database_url, demo=True),

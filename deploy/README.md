@@ -148,8 +148,12 @@ removed, until you're happy (see Rollback).
 ### 8. Switch the demo over
 
 The demo uses the same images, its own project (`bugout-demo`) and a fresh
-database that seeds itself with fictional data. It needs its own sane-core
-keys, not production's, so it doesn't go through the secrets wrapper.
+database. Its `migrate` service runs the migrations and Sane's demo seed
+(fictional data), and its `worker` service (Sane's job worker, the same image)
+wipes and re-seeds that data every 6 hours (Sane's `DEMO_RESET_CRON`).
+`compose.demo.yml` sets `DEMO=1` and `DEMO_ALLOW_PRODUCTION_RESET=true` for
+the demo only; production has no worker. It needs its own sane-core keys, not
+production's, so it doesn't go through the secrets wrapper.
 
 ```bash
 demo() { docker compose -f compose.yml -f compose.demo.yml -f compose.demo-traefik.yml "$@"; }
@@ -175,9 +179,14 @@ curl -fsS https://demo.bugout.report/api/v1/health
 
 Then in a browser:
 
-- **The demo loads:** <https://demo.bugout.report> shows the sign-in page.
-  **Enter as Admin** shows the map with the made-up "Demo Ridge Fire", labelled
-  DEMO, and the home banner at Level 2.
+- **The demo loads:** <https://demo.bugout.report> shows the sign-in page,
+  with "reset every 6 hours" under the button. **Enter as Admin** shows the
+  map with the made-up "Demo Ridge Fire", labelled DEMO, and the home banner
+  at Level 2.
+- **The demo resets itself:** `demo logs worker` shows `jobs.worker_starting`
+  with `sane:demo_reset` among its tasks, and after the next 6-hour mark (UTC)
+  a `demo.reset_done` line. To check at once:
+  `demo exec worker python -m app.cli demo reset`.
 - **Sign-in works:** at <https://bugout.report>, sign in with Google as the
   owner. Your places are there, carried over. Everyone signs in once again,
   because the session cookie changed.

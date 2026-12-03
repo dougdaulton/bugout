@@ -84,6 +84,7 @@ export function MapView({
   isAdmin,
   zones,
   mapLayers,
+  demoReset = null,
 }: {
   initialLandmarks: Landmark[];
   currentUserId: string;
@@ -92,6 +93,8 @@ export function MapView({
   zones: Zone[];
   /** Base map and layer styles, from GET /api/v1/map-layers (Sane's maps plugin). */
   mapLayers: MapLayers;
+  /** Demo sites only: how often Sane's job worker resets the data. */
+  demoReset?: string | null;
 }) {
   const t = useTranslations("bugout");
   const format = useFormatter();
@@ -559,12 +562,14 @@ export function MapView({
         </div>
       )}
 
-      {notice ? (
+      {notice || demoReset ? (
         <div
           role="note"
           className="absolute left-1/2 top-12 z-[1250] max-w-[calc(100vw-24px)] -translate-x-1/2 rounded-full bg-gray-900/90 px-3 py-1 text-center text-xs font-medium text-white shadow sm:top-14"
         >
-          {t("map.demoNotice", { notice })}
+          {[notice ? t("map.demoNotice", { notice }) : t("map.demoLabel"), demoReset]
+            .filter(Boolean)
+            .join(" · ")}
         </div>
       ) : null}
 

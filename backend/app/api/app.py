@@ -20,7 +20,6 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
-from sane_core.demo import seed_demo
 from sane_core.i18n import add_catalog
 from sane_core.main import create_sane_app
 from sane_core.plugins.builtin.oauth_connect import oauth as sane_oauth
@@ -28,7 +27,6 @@ from sane_core.security.ratelimit import rate_limit
 from sqlalchemy import text
 
 from .. import __version__
-from ..adapters.sql import demo_seed  # noqa: F401  (registers Bugout's demo seeder)
 from ..adapters.sql.connections import seed_from_env
 from ..config import Settings, get_settings
 from ..domain import views
@@ -70,12 +68,9 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         # Runs inside sane-core's lifespan (FastAPI merges a router's lifespan
-        # into the app's on include).
-        if settings.demo:
-            async for s in container.db.session():
-                result = await seed_demo(s)
-                if result.created:
-                    log.info("demo data seeded")
+        # into the app's on include). The API never seeds or resets demo data:
+        # the deploy step seeds it (app.cli demo seed) and Sane's job worker
+        # resets it on DEMO_RESET_CRON (docs/DEMO.md).
         # Service keys are Sane Connections; a key still only in the
         # environment becomes one on first start (see adapters/sql/connections.py).
         await seed_from_env(
