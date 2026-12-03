@@ -250,9 +250,9 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "pydantic-settings", specifier = ">=2.4" },
     { name = "python-multipart", specifier = ">=0.0.9" },
-    { name = "sane-core", git = "https://github.com/tortu-ai/sane.git?subdirectory=core%2Fbackend&tag=core%2Fv1.1.0a1" },
-    { name = "sane-plugin-costs", git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fcosts&tag=core%2Fv1.1.0a1" },
-    { name = "sane-plugin-maps", git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fmaps&tag=core%2Fv1.1.0a1" },
+    { name = "sane-core", git = "https://github.com/tortu-ai/sane.git?subdirectory=core%2Fbackend&tag=core%2Fv1.1.0a2" },
+    { name = "sane-plugin-costs", git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fcosts&tag=core%2Fv1.1.0a2" },
+    { name = "sane-plugin-maps", git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fmaps&tag=core%2Fv1.1.0a2" },
     { name = "shapely", specifier = ">=2.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.30" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
@@ -1232,8 +1232,8 @@ wheels = [
 
 [[package]]
 name = "sane-core"
-version = "1.1.0a1"
-source = { git = "https://github.com/tortu-ai/sane.git?subdirectory=core%2Fbackend&tag=core%2Fv1.1.0a1#b4a708b66cada6f590168fcb3638cf000b75f814" }
+version = "1.1.0a2"
+source = { git = "https://github.com/tortu-ai/sane.git?subdirectory=core%2Fbackend&tag=core%2Fv1.1.0a2#9e861f26d492bfc54f3bbfd71a7982a0d41c9176" }
 dependencies = [
     { name = "alembic" },
     { name = "asgi-correlation-id" },
@@ -1267,7 +1267,7 @@ dependencies = [
 [[package]]
 name = "sane-plugin-costs"
 version = "0.1.0"
-source = { git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fcosts&tag=core%2Fv1.1.0a1#b4a708b66cada6f590168fcb3638cf000b75f814" }
+source = { git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fcosts&tag=core%2Fv1.1.0a2#9e861f26d492bfc54f3bbfd71a7982a0d41c9176" }
 dependencies = [
     { name = "fastapi" },
     { name = "pydantic" },
@@ -1277,7 +1277,7 @@ dependencies = [
 [[package]]
 name = "sane-plugin-maps"
 version = "0.1.0"
-source = { git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fmaps&tag=core%2Fv1.1.0a1#b4a708b66cada6f590168fcb3638cf000b75f814" }
+source = { git = "https://github.com/tortu-ai/sane.git?subdirectory=plugins%2Fmaps&tag=core%2Fv1.1.0a2#9e861f26d492bfc54f3bbfd71a7982a0d41c9176" }
 dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
