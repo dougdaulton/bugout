@@ -33,10 +33,11 @@ def empty_fc() -> FeatureCollection:
 class Scope:
     """Who is asking, and inside which tenant/persona.
 
-    Mirrors Sane's ``TenantScope``. ``tenant_id`` and ``persona_id`` are text
-    slugs (Sane uses ``String(100)``); standalone runs fill ``local`` and
-    ``default``. Services take the scope as an argument and never read it from
-    a global, so the Sane adapter only changes where it comes from.
+    Mirrors Sane's ``TenantScope``. ``tenant_id`` is the id of a Sane group
+    (a ``sane.tenants`` row) and ``persona_id`` a text slug; standalone runs
+    use Bugout's one group and the ``default`` persona. Services take the scope
+    as an argument and never read it from a global, so only the API layer
+    decides where it comes from.
     """
 
     user_id: str

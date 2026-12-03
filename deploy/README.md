@@ -128,14 +128,17 @@ docker volume create bugout_pgdata
 docker run --rm -v <old volume from step 1>:/from:ro -v bugout_pgdata:/to alpine \
   sh -c 'cp -a /from/. /to/'
 prod up -d
-prod logs migrate                            # should show the upgrades up to 0003
+prod logs migrate                            # Sane's track, then Bugout's 0001
 prod ps                                      # db, backend, frontend, backup up; backend healthy
 ```
 
-`up -d` runs the one-shot `migrate` service before the backend starts. Its first
-run adopts the old app's tables (0001), moves them to Sane's shape (0002) and
-widens the id columns (0003). Leave the old containers stopped, not removed,
-until you're happy (see Rollback).
+`up -d` runs the one-shot `migrate` service before the backend starts
+(`python -m sane_core.cli db upgrade`: Sane's tables in the `sane` schema, then
+Bugout's in the `bugout` schema). The old app's tables sit in `public`, and
+Bugout's 0001 refuses to run while they're there, so the switch waits for the
+import script that moves their rows across (not written yet); until then, don't
+run this step on the production volume. Leave the old containers stopped, not
+removed, until you're happy (see Rollback).
 
 ### 8. Switch the demo over
 
