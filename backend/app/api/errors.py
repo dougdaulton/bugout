@@ -1,13 +1,21 @@
-"""Sane's error envelope: ``{error, message, hint?, trace_id}`` for every failure."""
+"""Sane's error envelope: ``{error, message, hint?, trace_id}`` for every failure.
+
+Built with sane-core's ``error_response``, so ``message`` comes in the
+request's language: a Bugout error's ``key`` names its text in
+``app/locales`` (docs/TRANSLATIONS.md); an error without one keeps its English
+text, or Sane's generic text for its slug in another language. Responses say
+their language in ``Content-Language``.
+"""
 
 from __future__ import annotations
 
 import logging
-import uuid
+from collections.abc import Mapping
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sane_core.errors import error_response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ..domain.errors import BugoutError
@@ -24,17 +32,24 @@ _HTTP_SLUGS = {
 }
 
 
-def envelope(status: int, slug: str, message: str, hint: str | None = None) -> JSONResponse:
-    body: dict[str, str] = {"error": slug, "message": message, "trace_id": uuid.uuid4().hex}
-    if hint:
-        body["hint"] = hint
-    return JSONResponse(body, status_code=status)
+def envelope(
+    status: int,
+    slug: str,
+    message: str,
+    hint: str | None = None,
+    *,
+    key: str | None = None,
+    params: Mapping[str, object] | None = None,
+) -> JSONResponse:
+    return error_response(slug, message, status=status, hint=hint or None, key=key, params=params)
 
 
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(BugoutError)
     async def _domain(_: Request, exc: BugoutError) -> JSONResponse:
-        return envelope(exc.status, exc.slug, str(exc) or exc.slug, exc.hint)
+        return envelope(
+            exc.status, exc.slug, str(exc) or exc.slug, exc.hint, key=exc.key, params=exc.params
+        )
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:

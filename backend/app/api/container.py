@@ -20,7 +20,7 @@ from ..adapters.standalone.feeds import (
 )
 from ..config import Settings
 from ..domain.access import AccessPolicy
-from ..domain.demo import DEMO_SCENARIO_NOTICE
+from ..domain.demo import DEMO_SCENARIO_NOTICE, DEMO_SCENARIO_NOTICE_KEY
 from ..domain.hazards import FeedRouteCheck
 from ..domain.ports import AlertFeed, Geocoder, HazardFeed, RouteCheck, Router
 
@@ -71,7 +71,10 @@ class Container:
         register_layers(
             bugout_layers(scenario=scenario, refresh_seconds=settings.feed_cache_seconds)
         )
-        maps = MapsHazardFeed(notice=DEMO_SCENARIO_NOTICE if scenario else None)
+        maps = MapsHazardFeed(
+            notice=DEMO_SCENARIO_NOTICE if scenario else None,
+            notice_key=DEMO_SCENARIO_NOTICE_KEY if scenario else None,
+        )
         parts: dict[str, object] = dict(
             settings=settings,
             db=db,

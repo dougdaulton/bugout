@@ -204,11 +204,13 @@ def layers_view() -> dict[str, Any]:
 class MapsHazardFeed:
     """``HazardFeed`` and ``RouteCheck`` on the maps plugin's cached layers.
 
-    ``notice`` labels layers that aren't live data (the demo's made-up fire).
+    ``notice`` labels layers that aren't live data (the demo's made-up fire);
+    ``notice_key`` is its string in app/locales, for the screens' other languages.
     """
 
-    def __init__(self, *, notice: str | None = None) -> None:
+    def __init__(self, *, notice: str | None = None, notice_key: str | None = None) -> None:
         self.notice = notice
+        self.notice_key = notice_key
         # The fetched evac layer and its annotated copy.
         self._evac: tuple[FeatureCollection, FeatureCollection] | None = None
 

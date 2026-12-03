@@ -36,16 +36,24 @@ def _check_field(key: str, value: Any) -> None:
     elif key == "shared":
         ok = isinstance(value, bool)
     if not ok:
-        raise ValidationFailed(f"Invalid landmark: bad '{key}'")
+        raise ValidationFailed(
+            f"Invalid landmark: bad '{key}'",
+            key="bugout.error.landmark_field_invalid",
+            params={"field": key},
+        )
 
 
 def validate_draft(data: Mapping[str, Any] | None) -> LandmarkDraft:
     """Validate a new landmark (same rules the old zod schema enforced)."""
     if not isinstance(data, Mapping):
-        raise ValidationFailed("Invalid landmark")
+        raise ValidationFailed("Invalid landmark", key="bugout.error.landmark_invalid")
     for key in ("name", "kind", "lat", "lng"):
         if key not in data:
-            raise ValidationFailed(f"Invalid landmark: '{key}' is required")
+            raise ValidationFailed(
+                f"Invalid landmark: '{key}' is required",
+                key="bugout.error.landmark_field_required",
+                params={"field": key},
+            )
         _check_field(key, data[key])
     for key in ("notes", "shared"):
         if key in data and data[key] is not None:
@@ -63,7 +71,7 @@ def validate_draft(data: Mapping[str, Any] | None) -> LandmarkDraft:
 def validate_patch(data: Mapping[str, Any] | None) -> dict[str, Any]:
     """Validate a partial update. Unknown keys are ignored, as zod did."""
     if not isinstance(data, Mapping):
-        raise ValidationFailed("Invalid update")
+        raise ValidationFailed("Invalid update", key="bugout.error.update_invalid")
     patch: dict[str, Any] = {}
     for key in ("name", "kind", "lat", "lng", "notes", "shared"):
         if key not in data:
@@ -94,7 +102,7 @@ class LandmarkService:
     async def _get_visible(self, scope: Scope, principal: Principal, landmark_id: str) -> Landmark:
         landmark = await self.repo.get(scope, landmark_id)
         if landmark is None or not is_visible(landmark, principal):
-            raise NotFound("Landmark not found")
+            raise NotFound("Landmark not found", key="bugout.error.landmark_not_found")
         return landmark
 
     async def create(self, scope: Scope, principal: Principal, data: Any) -> Landmark:
@@ -110,7 +118,10 @@ class LandmarkService:
         patch = validate_patch(data)
         existing = await self._get_visible(scope, principal, landmark_id)
         if not can_manage(existing, principal):
-            raise Forbidden("Only the owner (or an admin, for shared landmarks) can edit this")
+            raise Forbidden(
+                "Only the owner (or an admin, for shared landmarks) can edit this",
+                key="bugout.error.landmark_edit_forbidden",
+            )
         if "shared" in patch and not principal.is_admin:
             del patch["shared"]  # only admins may flip the shared flag
         return await self.repo.update(scope, landmark_id, patch)
@@ -118,7 +129,10 @@ class LandmarkService:
     async def delete(self, scope: Scope, principal: Principal, landmark_id: str) -> None:
         existing = await self._get_visible(scope, principal, landmark_id)
         if not can_manage(existing, principal):
-            raise Forbidden("Only the owner (or an admin, for shared landmarks) can delete this")
+            raise Forbidden(
+                "Only the owner (or an admin, for shared landmarks) can delete this",
+                key="bugout.error.landmark_delete_forbidden",
+            )
         await self.repo.delete(scope, landmark_id)
 
     async def get_pair(
