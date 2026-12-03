@@ -27,7 +27,8 @@ test("signed-out visitors browse the map without an account", async ({ page }) =
   await expect(page.getByRole("link", { name: "Sign in or create an account" })).toBeVisible();
   await expect(page.getByRole("button", { name: "+ Tap map" })).toHaveCount(0);
   await expect(banner(page)).toHaveCount(0);
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  // No error line in the panel (Next's own route announcer is also role=alert).
+  await expect(page.locator("aside").getByRole("alert")).toHaveCount(0);
   expect(personal).toEqual([]);
   await page.screenshot({ path: "test-results/screenshots/map-signed-out.png" });
 
