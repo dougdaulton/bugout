@@ -1,0 +1,89 @@
+# Production on the droplet, behind the shared Caddy (caddy-docker-proxy) that
+# owns ports 80/443 and issues TLS. From this folder:
+#   export IMAGE_TAG=<git sha>
+#   ../scripts/with-secrets.sh docker compose -f compose.yml -f compose.prod.yml pull
+#   ../scripts/with-secrets.sh docker compose -f compose.yml -f compose.prod.yml up -d
+#   curl -fsS https://bugout.report/api/v1/health
+# The full steps, including the .env files the droplet needs, are in README.md here.
+#
+# Images come from GHCR, tagged with the git SHA; the droplet pulls, it doesn't
+# build. Rollback = run again with the previous SHA.
+#
+# BEFORE THE FIRST DEPLOY FROM THIS FILE: the old stack's database lives in a
+# volume named after its old compose project. Find it with `docker volume ls`
+# and set PGDATA_VOLUME to that name, or Postgres starts empty. And the droplet
+# still runs Traefik, not Caddy: until it moves, add compose.traefik.yml too.
+
+name: bugout
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    logging: *logs
+
+  migrate:
+    image: ghcr.io/dougdaulton/bugout-backend:${IMAGE_TAG:?set IMAGE_TAG to a git SHA}
+    environment:
+      APP_ENV: prod
+      AUTH_URL: https://${SITE_ADDRESS:-bugout.report}
+    logging: *logs
+
+  backend:
+    image: ghcr.io/dougdaulton/bugout-backend:${IMAGE_TAG:?set IMAGE_TAG to a git SHA}
+    environment:
+      APP_ENV: prod
+      AUTH_URL: https://${SITE_ADDRESS:-bugout.report}
+    logging: *logs
+
+  frontend:
+    image: ghcr.io/dougdaulton/bugout-frontend:${IMAGE_TAG:?set IMAGE_TAG to a git SHA}
+    networks:
+      - default
+      - edge
+    labels:
+      caddy: ${SITE_ADDRESS:-bugout.report}
+      caddy.reverse_proxy: "{{upstreams 3000}}"
+    logging: *logs
+
+  # Nightly database dump into ./backups, keeping the newest 14.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-bugout}
+      PGDATABASE: ${POSTGRES_DB:-bugout}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-bugout}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["sh", "/backup.sh"]
+    configs:
+      - source: backup_script
+        target: /backup.sh
+    logging: *logs
+
+configs:
+  backup_script:
+    content: |
+      while true; do
+        ts=$$(date +%Y%m%d-%H%M%S)
+        pg_dump | gzip > "/backups/bugout-$$ts.sql.gz"
+        ls -1t /backups/bugout-*.sql.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
+        sleep 86400
+      done
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  pgdata:
+    name: ${PGDATA_VOLUME:-bugout_pgdata}

@@ -1,0 +1,14 @@
+# Bugout
+
+> Personal wildfire + evacuation-zone map for the Spokane area. Sign in with Google,
+> drop your own landmarks (home, rally points, people), and see at a glance which
+> evacuation zone each one is in — plus a driving-route "is the way out safe?" check.
+> Planning aid only — not an official alert tool.
+
+## Docs
+- [README](README.md): overview, stack, and live-demo details
+- [Charter](charter/): project constitution and definition (canon-derived)
+- [.specify/](.specify/): GitHub Spec Kit governance (specs, plans, tasks)
+- [docs/SANE.md](docs/SANE.md): sane-core adaptation notes
+- [docs/DEMO.md](docs/DEMO.md): demo mode and the one-command local demo
+- [docs/Built_With_AI.md](docs/Built_With_AI.md): how AI coding agents were used

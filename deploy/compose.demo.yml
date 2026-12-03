@@ -1,0 +1,20 @@
+# Demo mode: fictional data, demo logins, a made-up fire. Needs no secrets.
+#
+# On your machine (then open http://localhost:3000):
+#   docker compose -f compose.yml -f compose.demo.yml up --build
+#
+# demo.bugout.report also adds compose.demo-edge.yml; see ../docs/DEMO.md.
+# Never point it at the production database or set DEMO=1 in production.
+
+name: bugout-demo
+
+services:
+  migrate:
+    environment:
+      DEMO: "1"
+  backend:
+    environment:
+      DEMO: "1"
+  frontend:
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-3000}:3000"
