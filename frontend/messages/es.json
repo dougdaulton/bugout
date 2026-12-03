@@ -1,0 +1,524 @@
+{
+  "_meta": {
+    "machine_translated": "true",
+    "note": "Machine-translated from en.json; not yet checked by a Spanish speaker. Set machine_translated to false once reviewed."
+  },
+  "bugout": {
+    "app": {
+      "name": "Bugout",
+      "description": "Mapa personal de incendios forestales y zonas de evacuación con tus propios puntos de referencia. Solo es una ayuda para planificar."
+    },
+    "common": {
+      "backToMap": "← Mapa",
+      "signOut": "Cerrar sesión",
+      "cancel": "Cancelar"
+    },
+    "language": {
+      "label": "Idioma",
+      "browserDefault": "El de mi navegador",
+      "machineTranslated": "Este idioma lo tradujo una máquina y todavía se está revisando.",
+      "machineShort": "Traducción automática"
+    },
+    "role": {
+      "admin": "administrador",
+      "member": "miembro"
+    },
+    "login": {
+      "intro": {
+        "signIn": "Inicia sesión para gestionar tus puntos de referencia y tu estado de evacuación.",
+        "demo": "Instancia de demostración: explora un Bugout completo con datos ficticios."
+      },
+      "google": "Continuar con Google",
+      "noMethod": "No hay ningún método de inicio de sesión configurado. Define AUTH_GOOGLE_ID/SECRET (o RESEND_API_KEY) en el entorno de la API.",
+      "disclaimer": "Solo es una ayuda para planificar: para tu seguridad, confía en Alert Spokane / CodeRed y Watch Duty.",
+      "officialMap": "Mapa oficial de evacuación de SREC",
+      "notice": {
+        "notAMember": "Esa cuenta todavía no está en la lista de invitados.",
+        "oauthCancelled": "Se canceló el inicio de sesión con Google.",
+        "oauthInvalid": "El inicio de sesión con Google caducó. Vuelve a intentarlo.",
+        "oauthRejected": "Google no pudo confirmar esa cuenta. Vuelve a intentarlo.",
+        "accountDeleted": "Esa cuenta se eliminó.",
+        "other": "No se pudo iniciar sesión. Vuelve a intentarlo."
+      },
+      "signedInAs": "Sesión iniciada como {email}.",
+      "demo": {
+        "note": "Datos ficticios, se restablecen {every} · entras como administrador del grupo de demostración."
+      }
+    },
+    "verify": {
+      "intro": "Pulsa el botón para terminar de iniciar sesión. El enlace funciona una sola vez."
+    },
+    "admin": {
+      "title": "Administración · Miembros",
+      "intro": "Aprueba de antemano quién puede iniciar sesión. Cualquier persona que añadas aquí puede unirse con ese correo; los demás quedan bloqueados.",
+      "invite": {
+        "title": "Aprobar a un miembro",
+        "placeholder": "persona@ejemplo.com",
+        "add": "Añadir",
+        "help": "Inician sesión con Google o con un enlace por correo usando exactamente ese correo. Quitar una invitación pendiente revoca el acceso antes de que se unan."
+      },
+      "pending": {
+        "title": "Invitaciones pendientes ({count, number})",
+        "empty": "Nadie espera para unirse.",
+        "added": "añadida el {date}",
+        "remove": "Quitar"
+      },
+      "members": {
+        "title": "Miembros ({count, number})",
+        "you": "(tú)",
+        "joined": "se unió el {date}",
+        "owner": "La persona propietaria siempre es administradora.",
+        "ownerWithEmail": "La persona propietaria ({email}) siempre es administradora.",
+        "allowedEmails": "También puedes aprobar cuentas con la variable de entorno <code>ALLOWED_EMAILS</code>."
+      },
+      "keys": {
+        "title": "Claves de servicio",
+        "notSet": "sin configurar",
+        "notUsed": "aún sin usar",
+        "health": {
+          "ok": "correcta",
+          "degraded": "degradada",
+          "failed": "fallida"
+        },
+        "used": "usada {date}",
+        "newKeyFor": "Nueva clave para {label}",
+        "replacePlaceholder": "Pega una clave nueva para reemplazarla",
+        "placeholder": "Pega la clave",
+        "replace": "Reemplazar",
+        "save": "Guardar",
+        "help": "Las claves se guardan cifradas (Sane Connections) y no se vuelven a mostrar. Sin la clave de openrouteservice, la comprobación de ruta traza una línea recta."
+      }
+    },
+    "frame": {
+      "preview": "Vista previa:",
+      "device": {
+        "phone": "Teléfono",
+        "tablet": "Tableta",
+        "full": "Escritorio"
+      },
+      "deviceSize": "{device} · {width}×{height}",
+      "adminTitle": "Administración: aprobar miembros",
+      "adminLabel": "Administración"
+    },
+    "action": {
+      "evacuate": "Salir",
+      "shelter": "Quedarse",
+      "either": "Depende"
+    },
+    "hazard": {
+      "wildfire": {
+        "label": "Incendio forestal",
+        "blurb": "Fuego y humo que avanzan rápido; la evacuación puede llegar casi sin aviso."
+      },
+      "hurricane": {
+        "label": "Huracán",
+        "blurb": "Viento fuerte, marejada ciclónica e inundaciones; días de aviso y luego hay que irse.",
+        "guidance": "Quedarse o irse depende de tu ubicación exacta: evacúa si estás en una zona de marejada ciclónica o de evacuación, en una isla barrera o en una casa móvil o prefabricada. Si no, refúgiate tierra adentro en una estructura sólida y bien construida. Conoce tu zona de evacuación local antes de la temporada de huracanes."
+      },
+      "tornado": {
+        "label": "Tornado",
+        "blurb": "Viento violento con minutos de aviso; refúgiate abajo y en el interior."
+      },
+      "winter_storm": {
+        "label": "Tormenta invernal",
+        "blurb": "Nieve, hielo, ciclones bomba, cortes de luz y frío peligroso."
+      },
+      "flood": {
+        "label": "Inundación",
+        "blurb": "Agua que sube o crecidas repentinas; nunca conduzcas a través del agua; ve a un terreno alto."
+      },
+      "earthquake": {
+        "label": "Terremoto",
+        "blurb": "Sin aviso; agáchate, cúbrete y sujétate; vienen réplicas."
+      },
+      "tsunami": {
+        "label": "Tsunami",
+        "blurb": "Tras un sismo en la costa, sube a terreno alto a pie de inmediato."
+      },
+      "heat": {
+        "label": "Calor extremo",
+        "blurb": "Calor peligroso y prolongado; hidratarse y refrescarse es cuestión de supervivencia."
+      },
+      "drought": {
+        "label": "Sequía",
+        "blurb": "Escasez de agua y mayor riesgo de incendio durante un periodo largo."
+      }
+    },
+    "source": {
+      "readyKit": "Ready.gov: Prepare un kit (FEMA)",
+      "redCross": "Cruz Roja Americana: suministros para el kit de supervivencia",
+      "cdc": "CDC: Preparación y respuesta ante emergencias",
+      "readyShelter": "Ready.gov: Refugio (FEMA)",
+      "readyPower": "Ready.gov: Cortes de electricidad (FEMA)",
+      "hazard": {
+        "wildfire": "Ready.gov: Incendios forestales (FEMA)",
+        "hurricane": "Ready.gov: Huracanes (FEMA)",
+        "tornado": "Ready.gov: Tornados (FEMA)",
+        "winter_storm": "Ready.gov: Clima invernal (FEMA)",
+        "flood": "Ready.gov: Inundaciones (FEMA)",
+        "earthquake": "Ready.gov: Terremotos (FEMA)",
+        "tsunami": "Ready.gov: Tsunamis (FEMA)",
+        "heat": "Ready.gov: Calor extremo (FEMA)",
+        "drought": "Ready.gov: Sequía (FEMA)"
+      }
+    },
+    "kit": {
+      "base": {
+        "title": "Kit básico: para todos los hogares (72 horas)",
+        "items": {
+          "water": "Agua: 1 galón por persona y día, para 3 días",
+          "food": "Comida no perecedera para 3 días + abrelatas manual",
+          "meds": "Medicamentos recetados (7 días) + botiquín básico de primeros auxilios",
+          "light": "Linterna + pilas de repuesto; radio meteorológica NOAA o de manivela",
+          "power": "Cargador de teléfono + batería de respaldo",
+          "cash": "Efectivo en billetes pequeños",
+          "documents": "Copias de identificaciones, seguros, escrituras y recetas, en una bolsa impermeable",
+          "tools": "Silbato, herramienta multiusos, cinta americana, guantes de trabajo",
+          "hygiene": "Mascarillas N95, desinfectante, toallitas húmedas, bolsas de basura",
+          "clothing": "Muda de ropa + calzado resistente; manta o saco de emergencia",
+          "plans": "Mapas locales en papel + lista de contactos escrita + plan de reencuentro familiar",
+          "dependents": "Comida, agua y correa para mascotas; artículos para bebés o mayores si hace falta"
+        }
+      },
+      "shelter": {
+        "title": "Kit para refugiarse en casa: quedarse (para unas 2 semanas)",
+        "items": {
+          "water": "Agua: 1 galón por persona y día, para 2 semanas + una forma de potabilizarla (filtro, pastillas o lejía sin perfume)",
+          "food": "Comida: provisión no perecedera y sin cocción para 2 semanas + abrelatas manual",
+          "sanitation": "Saneamiento: inodoro de cubo + bolsas resistentes, arena para gatos, papel higiénico, artículos de higiene (el alcantarillado o el agua pueden fallar)",
+          "power": "Energía de respaldo: baterías externas o cargador solar; generador y combustible SOLO al aire libre, con detector de CO",
+          "climate": "Ropa para el frío (capas, mantas) Y para el calor (ventiladores a pilas, toallas refrescantes): la climatización puede fallar",
+          "info": "Luz e información: linternas o frontales, pilas, radio meteorológica NOAA, lista de contactos escrita",
+          "medical": "Botiquín + medicamentos para 2 semanas; respaldo para dispositivos médicos (batería de CPAP, refrigeración de insulina, O2)",
+          "sealRoom": "Kit para sellar una habitación: plástico y cinta americana precortados para una habitación interior; N95 (materiales peligrosos o humo)",
+          "fireSafety": "Seguridad contra incendios: extintor; detectores de humo y CO con pilas nuevas",
+          "cash": "Efectivo en billetes pequeños (las tarjetas y los cajeros pueden no funcionar)",
+          "cooking": "Cocina sin red: hornillo de camping o parrilla SOLO al aire libre + combustible; cerillas o mechero",
+          "comfort": "Comodidad y mascotas: libros, juegos, cosas para los niños; comida, agua y arena para mascotas para 2 semanas"
+        }
+      },
+      "hazard": {
+        "wildfire": {
+          "respirators": "Respiradores N95/P100 para el humo; gafas protectoras",
+          "clothing": "Ropa de algodón o lana (evita sintéticos que se derriten)",
+          "staged": "Mochilas de emergencia junto a la puerta; coche con combustible, aparcado de cara a la salida",
+          "routes": "Rutas de evacuación planificadas (2 o más) y un punto de reunión",
+          "defensible": "Espacio defendible despejado; canalones limpios; manguera a mano"
+        },
+        "hurricane": {
+          "shutters": "Contrachapado o contraventanas; sacos de arena; asegura o mete dentro los objetos de exterior",
+          "fill": "Llena bañeras y recipientes con agua; llena el depósito pronto",
+          "zone": "Conoce tu zona de evacuación, tu ruta y el refugio más cercano",
+          "waterproof": "Funda impermeable para documentos; chalecos salvavidas si hay riesgo de inundación",
+          "repairs": "Lona, cuerda y material básico para goteras del tejado para después"
+        },
+        "tornado": {
+          "safeRoom": "Elige la habitación segura: interior, en la planta más baja, sin ventanas",
+          "helmets": "Cascos (de bici o deporte) + calzado resistente junto a la habitación segura",
+          "radio": "Radio meteorológica con batería de respaldo y alertas activadas",
+          "whistle": "Silbato para avisar si quedas atrapado después de la tormenta"
+        },
+        "winter_storm": {
+          "layers": "Capas de abrigo, gorros, guantes, mantas o sacos de dormir extra",
+          "heat": "Fuente de calor alternativa + combustible (¡y detector de CO!)",
+          "snow": "Pala para nieve, fundente o arena; calentadores de manos y pies",
+          "car": "Kit de invierno para el coche: manta, comida, arena, cables de arranque, bengalas",
+          "pipes": "Deja los grifos goteando para que no se congelen las tuberías"
+        },
+        "flood": {
+          "route": "Planifica una ruta hacia terreno alto; nunca es seguro conducir a través del agua",
+          "dryBags": "Bolsas estancas; eleva los objetos de valor y las instalaciones",
+          "lifeJackets": "Chalecos salvavidas para quien no sepa nadar y para los niños",
+          "cleanup": "Botas de goma, guantes; lejía para limpiar después de la inundación"
+        },
+        "earthquake": {
+          "secure": "Fija a la pared los muebles altos, el calentador de agua y los objetos pesados",
+          "bedside": "Calzado resistente + linterna junto a cada cama",
+          "gas": "Llave para cerrar el gas junto al contador; aprende a usarla",
+          "drill": "Practica agacharse, cubrirse y sujetarse; elige un punto de reencuentro tras el sismo"
+        },
+        "tsunami": {
+          "zone": "Conoce la zona inundable y la ruta a pie hacia terreno alto",
+          "move": "Tras un temblor fuerte en la costa, ve tierra adentro o cuesta arriba de inmediato; no esperes una alerta",
+          "bag": "Mochila ligera para poder moverte rápido a pie"
+        },
+        "heat": {
+          "water": "Agua extra + sobres de electrolitos; toallas refrescantes",
+          "cooling": "Conoce los centros de refrigeración más cercanos y sus horarios",
+          "gear": "Ventiladores a pilas; ropa ligera y holgada; protector solar",
+          "vehicles": "Nunca dejes a niños, mascotas o personas mayores en un vehículo; pregunta por tus vecinos"
+        },
+        "drought": {
+          "water": "Guarda agua extra; planifica el ahorro o el racionamiento",
+          "fuel": "Reduce el material inflamable del jardín; respeta las prohibiciones de quemas",
+          "supply": "Plan de respaldo si falla el pozo o el suministro de agua"
+        }
+      }
+    },
+    "service": {
+      "power": {
+        "name": "Electricidad / red eléctrica",
+        "prep": "Energía y luces de respaldo; mantén cerrados la nevera y el congelador; sabe qué medicamentos necesitan frío; protege los aparatos contra sobretensiones."
+      },
+      "water": {
+        "name": "Agua corriente",
+        "prep": "Guarda agua con antelación; llena bañeras y recipientes antes de un evento previsto; ten un método para potabilizarla."
+      },
+      "sewer": {
+        "name": "Alcantarillado / cisternas",
+        "prep": "Inodoro de emergencia: cubo, bolsas, arena para gatos; ahorra agua y embolsa los residuos."
+      },
+      "heat": {
+        "name": "Calefacción / gas natural",
+        "prep": "Fuente de calor alternativa + combustible; capas y mantas; detector de CO; deja los grifos goteando para que no se congelen las tuberías."
+      },
+      "comms": {
+        "name": "Internet y telefonía móvil",
+        "prep": "Radio NOAA a pilas para las noticias; contactos escritos + un plan de reencuentro familiar; mapas sin conexión; no dependas de las apps."
+      },
+      "banking": {
+        "name": "Bancos / cajeros / pagos con tarjeta",
+        "prep": "Ten efectivo en billetes pequeños: los sistemas de pago necesitan electricidad y red."
+      },
+      "fuel": {
+        "name": "Combustible / gasolineras",
+        "prep": "Los surtidores necesitan electricidad: mantén el depósito al menos a la mitad antes de una temporada o un evento."
+      },
+      "supply": {
+        "name": "Supermercados, repartos y cadena de suministro",
+        "prep": "Ten comida, agua, medicamentos y lo esencial para 2 semanas antes de necesitarlos."
+      },
+      "trash": {
+        "name": "Recogida de basura y correo",
+        "prep": "Bolsas resistentes de sobra; prepárate para guardar y gestionar los residuos durante un tiempo."
+      },
+      "medical": {
+        "name": "Atención médica / farmacia / 911 rápido",
+        "prep": "Lleva medicamentos de sobra y conocimientos básicos de primeros auxilios; espera que los servicios de emergencia tarden más o estén desbordados."
+      }
+    },
+    "prepare": {
+      "title": "Preparación",
+      "intro": {
+        "bugout": "Si tienes que irte: una mochila de emergencia básica más extras para cada peligro.",
+        "shelter": "Si tienes que quedarte: provisiones para unas 2 semanas y los servicios que pueden fallar."
+      },
+      "mode": {
+        "bugout": "🎒 Irse",
+        "shelter": "🏠 Refugiarse en casa"
+      },
+      "zoneHazards": "Peligros en {zone}:",
+      "addOns": "{icon} Extras para {hazard}",
+      "stayOrGo": "{icon} {hazard}: ¿quedarse o irse?",
+      "packed": "{done, number}/{total, number} preparados",
+      "print": "Imprimir",
+      "services": {
+        "title": "Servicios de los que quizá tengas que prescindir",
+        "intro": "Da por hecho que pueden fallar mientras te refugias en casa, y cómo arreglártelas."
+      },
+      "sources": "Fuentes",
+      "footer": "Listas de partida, adaptadas de las fuentes anteriores: ajústalas a tu hogar. Solo es una ayuda para planificar, no una guía oficial.",
+      "hazards": "Peligros:"
+    },
+    "status": {
+      "l1": {
+        "label": "Nivel 1: Prepárate",
+        "short": "Nivel 1",
+        "meaning": "Mantente alerta; prepárate para salir. En esta etapa la evacuación es voluntaria."
+      },
+      "l2": {
+        "label": "Nivel 2: Listo",
+        "short": "Nivel 2",
+        "meaning": "Peligro importante. Prepárate para salir en cualquier momento."
+      },
+      "l3": {
+        "label": "Nivel 3: Sal ya",
+        "short": "Nivel 3",
+        "meaning": "Sal de inmediato. El peligro es actual o inminente."
+      },
+      "none": {
+        "label": "Sin zona activa",
+        "short": "Sin zona activa",
+        "meaning": "Ahora mismo no está dentro de un área de evacuación activa."
+      },
+      "unknown": {
+        "label": "Estado desconocido",
+        "short": "Estado desconocido",
+        "meaning": "No se pudieron cargar los datos de evacuación, así que este lugar no se puede comprobar. Consulta Alert Spokane."
+      }
+    },
+    "level": {
+      "l1": {
+        "tag": "Nivel 1",
+        "headline": "PREPÁRATE",
+        "body": "Hay peligro en tu zona: sigue los medios locales. Por ahora la evacuación es voluntaria, pero ten listas las mochilas de emergencia, los documentos, los medicamentos y las mascotas. Hogares con necesidades especiales: empezad a organizar la salida."
+      },
+      "l2": {
+        "tag": "Nivel 2",
+        "headline": "LISTO",
+        "body": "Peligro importante. Trasládate voluntariamente a un refugio o fuera de la zona ya, o, si te quedas, prepárate para irte en cualquier momento. Puede que los equipos de emergencia no puedan avisarte si las condiciones cambian rápido."
+      },
+      "l3": {
+        "tag": "Nivel 3",
+        "headline": "SAL YA",
+        "body": "El peligro es actual o inminente: sal de inmediato. No te pares a recoger cosas. Sigue las indicaciones de los equipos de emergencia. Si os separáis, reuníos en vuestro punto de reunión y no volváis."
+      }
+    },
+    "severity": {
+      "Extreme": "Extrema",
+      "Severe": "Grave",
+      "Moderate": "Moderada",
+      "Minor": "Menor",
+      "Unknown": "Desconocida"
+    },
+    "kind": {
+      "home": "Casa",
+      "rally": "Punto de reunión",
+      "person": "Persona",
+      "place": "Lugar"
+    },
+    "map": {
+      "regionLabel": "Mapa de zonas de evacuación, incendios y tus lugares. La lista Tus lugares del panel muestra el mismo estado para cada lugar.",
+      "home": {
+        "checking": "Comprobando el estado de evacuación de tu casa…",
+        "unknown": "⚠ CASA: ESTADO DESCONOCIDO · no se cargaron los datos de evacuación",
+        "none": "✓ CASA: sin orden de evacuación activa",
+        "l1": "CASA: NIVEL 1 · PREPÁRATE",
+        "l2": "⚠ CASA: NIVEL 2 · LISTO (prepárate para salir ya)",
+        "l3": "⛔ CASA: NIVEL 3 · SAL YA (sal de inmediato)",
+        "unknownHint": "No lo interpretes como seguro. Consulta Alert Spokane o las noticias locales.",
+        "zone": "— {zone}"
+      },
+      "welcome": "👋 Te damos la bienvenida a <b>Bugout</b>: marca tu casa para ver si está en riesgo.",
+      "setHome": "Marcar casa →",
+      "demoNotice": "DEMO · {notice}",
+      "placing": "Toca el mapa para colocar el nuevo punto…",
+      "hidePanel": "Ocultar panel",
+      "disclaimer": "Ayuda para planificar, <b>no</b> una alerta oficial. Para tu seguridad, confía en Alert Spokane / CodeRed y Watch Duty.",
+      "prepareLink": "🎒 Preparación: kits y zonas →",
+      "zoneTitle": "Zona: {zone}, {region}",
+      "alerts": {
+        "title": "Alertas activas",
+        "titleSource": "(NWS)",
+        "empty": "No hay alertas activas para esta zona.",
+        "severity": "({severity})",
+        "source": "Fuente: NWS / NOAA (api.weather.gov)"
+      },
+      "places": {
+        "title": "Tus lugares",
+        "tapMap": "+ Tocar el mapa",
+        "lookupPlaceholder": "Busca una dirección…",
+        "find": "Buscar",
+        "finding": "…",
+        "empty": "Todavía no hay lugares. Busca una dirección arriba (o toca el mapa) para marcar tu casa, puntos de reunión y personas.",
+        "sharedTitle": "Compartido (administración): se muestra en el mapa de todos",
+        "delete": "Eliminar {name}",
+        "checking": "Comprobando…"
+      },
+      "newPlace": {
+        "point": "Nuevo punto en {lat}, {lng}",
+        "namePlaceholder": "Nombre (p. ej., Casa, Reunión 1)",
+        "shared": "Compartido: se muestra en el mapa de todos (permanente)",
+        "kindLabel": "Tipo de lugar",
+        "save": "Guardar"
+      },
+      "marker": {
+        "title": "{name}: {status}",
+        "checking": "comprobando",
+        "shared": " · compartido"
+      },
+      "evacArea": "Área de evacuación",
+      "alertFallback": "Alerta",
+      "layers": {
+        "title": "Capas",
+        "fire": "Incendio activo",
+        "fireSource": "(NIFC / FIRMS)",
+        "evac": "Zonas de evacuación",
+        "evacSource": "(SREC, oficial)",
+        "alerts": "Alertas del NWS",
+        "alertsNote": "(discontinuas; huracán, tornado, invierno…)",
+        "noEvac": "Ahora mismo no hay zonas de evacuación publicadas: SREC las publica cuando hay una orden activa.",
+        "name": {
+          "evacZones": "zonas de evacuación",
+          "firePerimeters": "perímetros de incendio",
+          "fireLocations": "focos de incendio"
+        }
+      },
+      "route": {
+        "title": "Peligro entre dos puntos",
+        "intro": "Comprueba si el trayecto cruza perímetros de incendio y zonas activas de nivel 2/3. Con una clave de OpenRouteService sigue <b>carreteras</b> reales; sin ella es una línea recta (en línea recta / línea de fuego), <b>no</b> una ruta para conducir.",
+        "fromLabel": "Ruta desde",
+        "from": "Desde…",
+        "toLabel": "Ruta hasta",
+        "to": "Hasta…",
+        "check": "Comprobar la salida",
+        "checking": "Comprobando la ruta…",
+        "result": {
+          "crossesFire": "⚠️ La ruta cruza un perímetro de incendio",
+          "l3": "⚠️ La ruta pasa por una zona de nivel 3 (Sal ya)",
+          "l2": "Precaución: la ruta pasa por una zona de nivel 2 (Listo)",
+          "unknown": "⚠ No se puede confirmar que la ruta esté despejada",
+          "clear": "✓ La ruta parece libre de peligro activo"
+        },
+        "missing": "No se cargaron algunos datos de peligro ({layers}), así que esta comprobación está incompleta.",
+        "driving": "Ruta en coche",
+        "straight": "⚠ Línea recta: NO es una ruta para conducir (en línea recta / línea de fuego)",
+        "distance": " · {distance} mi",
+        "distanceDirect": " · {distance} mi en línea recta",
+        "duration": " · {minutes, number} min en coche",
+        "through": "Pasa por: {zones}"
+      },
+      "levels": {
+        "title": "Qué significan los niveles",
+        "adapted": "Adaptado de la <link>guía oficial Ready, Set, Go! del condado de Spokane</link>."
+      },
+      "footer": {
+        "refresh": "Actualizar",
+        "updating": "actualizando…",
+        "age": "datos de las {time} ({ago})",
+        "ago": "{minutes, plural, =0 {ahora mismo} other {hace # min}}",
+        "stale": " · desactualizados",
+        "credits": "Zonas: Spokane Regional Emergency Communications (servicio vectorial oficial). Incendios: NIFC WFIGS.",
+        "officialMap": "Mapa oficial de SREC"
+      },
+      "details": "☰ Detalles",
+      "zones": "Zonas",
+      "error": {
+        "load": "no se pudo cargar: {message}",
+        "layer": "{layer}: no se cargaron ({detail})",
+        "lookup": "no se pudo buscar la dirección: {message}",
+        "add": "no se pudo añadir: {message}",
+        "delete": "no se pudo eliminar: {message}",
+        "route": "no se pudo comprobar la ruta: {message}"
+      },
+      "demoLabel": "DEMO",
+      "demoReset": "Los datos se restablecen {every}"
+    },
+    "signIn": {
+      "enterAdmin": "Entrar como administrador",
+      "demoNotSeeded": "La demostración se está preparando. Vuelve a intentarlo en un minuto.",
+      "tooMany": "Demasiados intentos desde aquí. Espera unos minutos y vuelve a intentarlo.",
+      "failed": "No se pudo iniciar sesión. Vuelve a intentarlo.",
+      "email": {
+        "placeholder": "tu@ejemplo.com",
+        "submit": "Envíame un enlace para iniciar sesión",
+        "invalid": "Eso no parece una dirección de correo electrónico.",
+        "sent": "Revisa tu correo: te enviamos un enlace para iniciar sesión."
+      },
+      "verify": {
+        "submit": "Iniciar sesión en Bugout",
+        "notInvited": "Ese correo todavía no está en la lista de invitados.",
+        "expired": "Ese enlace para iniciar sesión caducó o ya se usó. Pide uno nuevo."
+      },
+      "twoStep": {
+        "intro": "Escribe el código de tu aplicación de autenticación o un código de recuperación.",
+        "placeholder": "123456",
+        "submit": "Continuar",
+        "wrongCode": "Ese código no funcionó. Prueba con el actual."
+      }
+    },
+    "demo": {
+      "resetEvery": "{unit, select, hours {{count, plural, one {cada hora} other {cada # horas}}} other {{count, plural, one {cada minuto} other {cada # minutos}}}}"
+    }
+  }
+}

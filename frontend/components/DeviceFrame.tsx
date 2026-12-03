@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { LanguagePicker } from "@/components/LanguagePicker";
 
 type Device = "full" | "tablet" | "phone";
 
-const SIZES: Record<Device, { label: string; w: number | null; h: number | null }> = {
-  phone: { label: "Phone", w: 390, h: 844 },
-  tablet: { label: "Tablet", w: 834, h: 1112 },
-  full: { label: "Desktop", w: null, h: null },
+// Each size's name is `bugout.frame.device.<device>`.
+const SIZES: Record<Device, { w: number | null; h: number | null }> = {
+  phone: { w: 390, h: 844 },
+  tablet: { w: 834, h: 1112 },
+  full: { w: null, h: null },
 };
 
 /**
@@ -26,6 +29,7 @@ export function DeviceFrame({
   userEmail?: string | null;
   isAdmin?: boolean;
 }) {
+  const t = useTranslations("bugout");
   const [device, setDevice] = useState<Device>("full");
   // Phone/tablet preview toggles show for admins, or anyone with ?preview.
   const [previewParam, setPreviewParam] = useState(false);
@@ -61,7 +65,7 @@ export function DeviceFrame({
       <footer className="flex items-center gap-1 border-t border-gray-300 bg-white px-3 py-1.5 text-xs">
         {showControls ? (
           <>
-            <span className="mr-1 text-gray-500">Preview:</span>
+            <span className="mr-1 text-gray-500">{t("frame.preview")}</span>
             {(["phone", "tablet", "full"] as Device[]).map((k) => (
               <button
                 key={k}
@@ -73,23 +77,30 @@ export function DeviceFrame({
                     : "text-gray-600 hover:bg-gray-100")
                 }
               >
-                {SIZES[k].label}
-                {SIZES[k].w ? ` · ${SIZES[k].w}×${SIZES[k].h}` : ""}
+                {SIZES[k].w
+                  ? t("frame.deviceSize", {
+                      device: t(`frame.device.${k}`),
+                      // Strings, so a size never gets a thousands separator.
+                      width: String(SIZES[k].w),
+                      height: String(SIZES[k].h),
+                    })
+                  : t(`frame.device.${k}`)}
               </button>
             ))}
           </>
         ) : (
-          <span className="font-semibold text-brand-700">🎒 Bugout</span>
+          <span className="font-semibold text-brand-700">🎒 {t("app.name")}</span>
         )}
         <div className="ml-auto flex items-center gap-2">
+          <LanguagePicker />
           {userEmail ? (
             <span className="hidden text-gray-500 sm:inline">{userEmail}</span>
           ) : null}
           {isAdmin ? (
             <Link
               href="/admin"
-              title="Admin — approve members"
-              aria-label="Admin"
+              title={t("frame.adminTitle")}
+              aria-label={t("frame.adminLabel")}
               className="rounded-md px-2 py-1.5 text-base leading-none text-gray-600 hover:bg-gray-100"
             >
               ⚙️
@@ -100,7 +111,7 @@ export function DeviceFrame({
               type="submit"
               className="rounded-md px-2.5 py-1.5 text-gray-600 hover:bg-gray-100"
             >
-              Sign out
+              {t("common.signOut")}
             </button>
           </form>
         </div>

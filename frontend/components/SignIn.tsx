@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { api, ApiError } from "@/lib/api/client";
 
 /**
@@ -24,15 +25,14 @@ export function afterSignIn(result: SignInResult | undefined, next = "/map"): vo
   }
 }
 
-function problem(err: unknown): string {
-  if (err instanceof ApiError && err.status === 429) {
-    return "Too many tries from here. Wait a few minutes and try again.";
-  }
-  return "Sign-in failed. Please try again.";
+/** The string key for a failed sign-in call. */
+function problem(err: unknown): "signIn.tooMany" | "signIn.failed" {
+  return err instanceof ApiError && err.status === 429 ? "signIn.tooMany" : "signIn.failed";
 }
 
 /** Sane's one-click demo sign-in (demo sites only): the demo group's admin. */
 export function DemoSignIn() {
+  const t = useTranslations("bugout");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,8 +45,8 @@ export function DemoSignIn() {
     } catch (err) {
       setError(
         err instanceof ApiError && err.code === "demo_not_seeded"
-          ? "The demo is being set up. Try again in a minute."
-          : problem(err)
+          ? t("signIn.demoNotSeeded")
+          : t(problem(err))
       );
       setBusy(false);
     }
@@ -55,7 +55,7 @@ export function DemoSignIn() {
   return (
     <div className="space-y-2">
       <button type="button" onClick={enter} disabled={busy} className={PRIMARY}>
-        Enter as Admin
+        {t("signIn.enterAdmin")}
       </button>
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
     </div>
@@ -64,6 +64,7 @@ export function DemoSignIn() {
 
 /** Sane's emailed sign-in link: ask for one; the email opens /auth/verify. */
 export function EmailSignIn() {
+  const t = useTranslations("bugout");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -82,8 +83,8 @@ export function EmailSignIn() {
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 422
-          ? "That doesn't look like an email address."
-          : problem(err)
+          ? t("signIn.email.invalid")
+          : t(problem(err))
       );
     } finally {
       setBusy(false);
@@ -93,7 +94,7 @@ export function EmailSignIn() {
   if (sent) {
     return (
       <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
-        Check your email for a sign-in link.
+        {t("signIn.email.sent")}
       </p>
     );
   }
@@ -105,11 +106,11 @@ export function EmailSignIn() {
         required
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        placeholder="you@example.com"
+        placeholder={t("signIn.email.placeholder")}
         className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base outline-none focus:border-brand-500"
       />
       <button type="submit" disabled={busy} className={PRIMARY}>
-        Email me a sign-in link
+        {t("signIn.email.submit")}
       </button>
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
     </form>
@@ -121,6 +122,7 @@ export function EmailSignIn() {
  * opening the page must not use up the one-time token: only the button does.
  */
 export function VerifyEmailLink({ token }: { token: string }) {
+  const t = useTranslations("bugout");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -137,10 +139,10 @@ export function VerifyEmailLink({ token }: { token: string }) {
     } catch (err) {
       setError(
         err instanceof ApiError && err.code === "signup_not_allowed"
-          ? "That email isn't on the invite list yet."
+          ? t("signIn.verify.notInvited")
           : err instanceof ApiError && [401, 404, 422].includes(err.status)
-            ? "That sign-in link has expired or was already used. Ask for a new one."
-            : problem(err)
+            ? t("signIn.verify.expired")
+            : t(problem(err))
       );
       setBusy(false);
     }
@@ -149,7 +151,7 @@ export function VerifyEmailLink({ token }: { token: string }) {
   return (
     <div className="space-y-2">
       <button type="button" onClick={verify} disabled={busy} className={PRIMARY}>
-        Sign in to Bugout
+        {t("signIn.verify.submit")}
       </button>
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
     </div>
@@ -158,6 +160,7 @@ export function VerifyEmailLink({ token }: { token: string }) {
 
 /** The second step, for an account with two-step sign-in on. */
 export function TwoStepForm({ next }: { next: string }) {
+  const t = useTranslations("bugout");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -175,8 +178,8 @@ export function TwoStepForm({ next }: { next: string }) {
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
-          ? "That code didn't work. Try the current one."
-          : problem(err)
+          ? t("signIn.twoStep.wrongCode")
+          : t(problem(err))
       );
       setBusy(false);
     }
@@ -191,11 +194,11 @@ export function TwoStepForm({ next }: { next: string }) {
         required
         value={code}
         onChange={(e) => setCode(e.target.value)}
-        placeholder="123456"
+        placeholder={t("signIn.twoStep.placeholder")}
         className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base outline-none focus:border-brand-500"
       />
       <button type="submit" disabled={busy} className={PRIMARY}>
-        Continue
+        {t("signIn.twoStep.submit")}
       </button>
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
     </form>
