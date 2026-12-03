@@ -24,6 +24,14 @@ What it decides:
   ``ALLOWED_EMAILS`` are Sane's allowlist, and anyone holding an invite to
   Bugout's group may sign up too. With neither set, only invitees may.
 * Sessions last 30 days, as Bugout's own did.
+* The app's id is ``bugout`` (``APP_ID``): its own Connections, the
+  openrouteservice key among them, are owned by ``app:bugout``.
+
+The emailed sign-in link is sent by Sane's sign-in mail
+(``sane_core.auth.email``), which in sane-core 1.1.0a1 reads
+``RESEND_API_KEY`` and ``EMAIL_FROM`` from settings, not from a Connection;
+Sane's ``send_email`` (over an ``smtp``/``resend`` Connection) is for an
+app's own mail, and Bugout sends none. See docs/SANE.md.
 """
 
 from __future__ import annotations
@@ -33,6 +41,9 @@ from collections.abc import Mapping, MutableMapping
 from urllib.parse import urlsplit
 
 DEFAULT_EMAIL_FROM = "Bugout <noreply@bugout.report>"
+# The owner id of the app's own Connections (``app:bugout``): its service keys,
+# and the email connection sane_core.email.send_email would send through.
+APP_ID = "bugout"
 # The module whose import registers Bugout's demo seeder (Sane's CLI imports it).
 DEMO_SEED_MODULE = "app.adapters.sql.demo_seed"
 SESSION_HOURS = 30 * 24
@@ -68,6 +79,7 @@ def sane_settings(env: Mapping[str, str]) -> dict[str, str]:
         "AUTH_GOOGLE_CLIENT_ID": google_id,
         "AUTH_GOOGLE_CLIENT_SECRET": google_secret,
         "EMAIL_FROM": DEFAULT_EMAIL_FROM,
+        "APP_ID": APP_ID,
         "SESSION_EXPIRE_HOURS": str(SESSION_HOURS),
         "JOBS_MODULES": DEMO_SEED_MODULE,
     }

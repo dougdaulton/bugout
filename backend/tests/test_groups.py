@@ -16,7 +16,7 @@ from app.adapters.sql.database import Database
 from app.adapters.sql.groups import ensure_group
 from app.adapters.sql.tables import LandmarkRow
 
-from .conftest import fresh_postgres, migrate, needs_postgres
+from .conftest import fresh_postgres, migrate, needs_postgres, scratch_db_name
 
 pytestmark = needs_postgres
 
@@ -94,7 +94,7 @@ def test_tables_live_in_the_bugout_schema(database_url):
 
 
 def test_refuses_a_database_with_the_old_tables():
-    url = fresh_postgres(os.environ["TEST_POSTGRES_URL"], "bugout_old_layout_test")
+    url = fresh_postgres(os.environ["TEST_POSTGRES_URL"], scratch_db_name("bugout_old_layout_test"))
 
     async def old_layout() -> None:
         engine = create_async_engine(url)
