@@ -42,8 +42,10 @@ class Settings(BaseSettings):
     # outside an active order). Set DEMO_SCENARIO=0 to show live data in a demo.
     demo_scenario: bool = True
 
-    # Tenancy. Standalone runs are one tenant + one persona (Sane's local/default).
-    bugout_tenant_id: str = "local"
+    # Tenancy. Standalone Bugout is one group (a row in sane.tenants, found or
+    # made by its slug) and one persona inside it.
+    bugout_group: str = "bugout"
+    bugout_group_name: str = "Bugout"
     bugout_persona_id: str = "default"
 
     session_cookie_name: str = "sane_session"

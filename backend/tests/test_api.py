@@ -37,11 +37,12 @@ async def demo_app(database_url):
         router=FakeRouter(),
         mailer=LogMailer(),
     )
-    db = app.state.container.db
-    async for s in db.session():
-        assert await seed_demo(s, tenant_id="local", persona_id="default")
-    async for s in db.session():
-        assert not await seed_demo(s, tenant_id="local", persona_id="default")  # idempotent
+    c = app.state.container
+    group = await c.group_id()
+    async for s in c.db.session():
+        assert await seed_demo(s, tenant_id=group, persona_id="default")
+    async for s in c.db.session():
+        assert not await seed_demo(s, tenant_id=group, persona_id="default")  # idempotent
     yield app
     await app.state.container.close()
 
@@ -174,8 +175,9 @@ async def test_demo_fire_runs_through_the_maps_plugin(database_url):
         router=FakeRouter(),
         mailer=LogMailer(),
     )
+    group = await app.state.container.group_id()
     async for s in app.state.container.db.session():
-        await seed_demo(s, tenant_id="local", persona_id="default")
+        await seed_demo(s, tenant_id=group, persona_id="default")
     try:
         async with client(app) as c:
             await login(c, "demo")
