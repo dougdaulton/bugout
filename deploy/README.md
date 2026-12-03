@@ -106,10 +106,12 @@ POSTGRES_DB=firetracker
 EOF
 ```
 
-`PGDATA_VOLUME` names the volume production's Postgres uses. Step 7 copies the
-old data into `bugout_pgdata` and leaves the old volume untouched, so you can
-roll back. (Pointing `PGDATA_VOLUME` at the old volume itself also works, but
-then there's no untouched copy.)
+`PGDATA_VOLUME` names the volume production's Postgres uses. Step 7 starts
+`bugout_pgdata` empty and imports the old data into it from a final dump, and
+leaves the old volume untouched, so you can roll back. Keep `POSTGRES_USER`
+and `POSTGRES_DB` at the old values: the dump names that role as the owner of
+its tables. (The old volume itself can't be used: Sane's tables can't be made
+beside the old ones.)
 
 ### 6. GHCR access and the images
 
@@ -125,25 +127,22 @@ prod pull
 
 ### 7. Switch production over
 
-Downtime starts here and lasts a minute or two.
+Downtime starts here and lasts a few minutes. Follow
+[the cutover order in Import_Legacy.md](../docs/Import_Legacy.md#on-the-live-server-the-cutover-order):
+stop the old app and take a final dump, start an empty `bugout_pgdata`, restore
+the dump beside it as `bugout_legacy`, run `prod run --rm migrate` (Sane's
+tables in the `sane` schema, then Bugout's in the `bugout` schema), dry run the
+import, apply it, check the counts, then:
 
 ```bash
-docker stop ft-web-1 ft-backup-1 ft-db-1     # the old db must be stopped before its data is copied
-docker volume create bugout_pgdata
-docker run --rm -v <old volume from step 1>:/from:ro -v bugout_pgdata:/to alpine \
-  sh -c 'cp -a /from/. /to/'
 prod up -d
-prod logs migrate                            # Sane's track, then Bugout's 0001
 prod ps                                      # db, backend, frontend, backup up; backend healthy
 ```
 
-`up -d` runs the one-shot `migrate` service before the backend starts
-(`python -m app.cli db upgrade`: Sane's tables in the `sane` schema, then
-Bugout's in the `bugout` schema). The old app's tables sit in `public`, and
-Bugout's 0001 refuses to run while they're there, so the switch waits for the
-import script that moves their rows across (not written yet); until then, don't
-run this step on the production volume. Leave the old containers stopped, not
-removed, until you're happy (see Rollback).
+`python -m app.cli db upgrade` refuses a database that still holds the old
+app's tables in `public`, so the migrate step never runs on the old data in
+place. Leave the old containers stopped, not removed, until you're happy (see
+Rollback).
 
 ### 8. Switch the demo over
 
