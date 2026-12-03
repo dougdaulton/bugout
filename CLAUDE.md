@@ -20,8 +20,9 @@ Alembic service on Python 3.12 (uv). Its package is `backend/app/`: a pure
 as the entrypoint. It follows Sane's conventions (tenant_id/persona_id with one
 scoped read, error envelope, hashed server-side sessions), so moving onto
 `sane-core` means swapping adapters; see `docs/SANE.md`. The Next.js 15 app
-(`frontend/`, pnpm) is screens only; it proxies `/api/*` to the backend. Earlier
-no-login versions live in `legacy/` for reference only.
+(`frontend/`, pnpm) is screens only; it proxies `/api/*` to the backend.
+The earlier no-login versions stay in the private bugout-alpha repository
+(see `docs/HISTORY.md`).
 
 ## Where code lives
 
@@ -34,8 +35,8 @@ git-ignored and its `SECRETS_PROVIDER` switch picks the file itself or
 prototype because of the adapters it runs, and the move onto sane-core is one
 pull request (tag `proto-final` first). The demo (`demo.bugout.report`) is the
 same code with `DEMO=1` (`deploy/compose.demo.yml`, see `docs/DEMO.md`).
-Governance (`charter/`, `.specify/`, `docs/`, `_inbox/`, this file,
-`README.md`) sits beside it.
+Governance (`charter/`, `.specify/`, `docs/`, this file, `README.md`) sits
+beside it.
 
 Key seams for the sane-core port: `backend/app/domain/ports.py` (what the
 domain needs), `backend/app/adapters/` (swap for Sane adapters),

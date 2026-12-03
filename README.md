@@ -160,8 +160,7 @@ frontend/                 Next.js screens and tests
 deploy/                   compose files, Dockerfiles
 scripts/                  dev, test, with-secrets
 .env.example              secrets template
-docs/                     SANE.md, DEMO.md, costs
-legacy/                   earlier no-login versions
+docs/                     SANE.md, DEMO.md, HISTORY.md, costs
 charter/, .specify/       governance
 ```
 
