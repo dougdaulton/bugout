@@ -52,8 +52,8 @@ async def test_scenario_is_labelled_as_not_real(scenario_feed):
     assert snap.fire_perimeters["features"] and snap.fire_locations["features"]
 
 
-async def test_demo_uses_the_scenario_and_production_never_does(tmp_path):
-    url = f"sqlite+aiosqlite:///{tmp_path}/x.db"
+async def test_demo_uses_the_scenario_and_production_never_does():
+    url = "postgresql+asyncpg://bugout:bugout@localhost:5432/never-connected"
 
     def sources() -> set[bool]:
         return {isinstance(get_layer(i).source, InlineSource) for i in LAYER_IDS}

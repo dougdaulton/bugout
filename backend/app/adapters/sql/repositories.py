@@ -18,7 +18,7 @@ from ...domain.models import (
     Role,
     Scope,
 )
-from .base import scoped, utcnow
+from .base import scope_to_tenant, utcnow
 from .tables import InviteRow, LandmarkRow, UserRow
 
 
@@ -58,14 +58,16 @@ class SqlLandmarkRepository:
 
     async def list_visible(self, scope: Scope) -> list[Landmark]:
         stmt = (
-            scoped(select(LandmarkRow), LandmarkRow, scope)
+            scope_to_tenant(select(LandmarkRow), LandmarkRow, scope)
             .where(or_(LandmarkRow.user_id == scope.user_id, LandmarkRow.shared.is_(True)))
             .order_by(LandmarkRow.created_at)
         )
         return [_landmark(r) for r in (await self.s.scalars(stmt)).all()]
 
     async def get(self, scope: Scope, landmark_id: str) -> Landmark | None:
-        stmt = scoped(select(LandmarkRow), LandmarkRow, scope).where(LandmarkRow.id == landmark_id)
+        stmt = scope_to_tenant(select(LandmarkRow), LandmarkRow, scope).where(
+            LandmarkRow.id == landmark_id
+        )
         row = (await self.s.scalars(stmt)).first()
         return _landmark(row) if row else None
 
@@ -87,7 +89,9 @@ class SqlLandmarkRepository:
         return _landmark(row)
 
     async def update(self, scope: Scope, landmark_id: str, changes: dict[str, Any]) -> Landmark:
-        stmt = scoped(select(LandmarkRow), LandmarkRow, scope).where(LandmarkRow.id == landmark_id)
+        stmt = scope_to_tenant(select(LandmarkRow), LandmarkRow, scope).where(
+            LandmarkRow.id == landmark_id
+        )
         row = (await self.s.scalars(stmt)).first()
         if row is None:
             raise NotFound("Landmark not found")

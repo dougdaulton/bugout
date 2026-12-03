@@ -7,9 +7,34 @@ pinned to sane-core 1.1.0a1 (`backend/pyproject.toml`: the dependency, the git
 tag in `[tool.uv.sources]` and `[tool.sane].sane_core_version`; bump all three
 together). Bugout's own routers mount first through `extra_routers`, so its
 `/api/v1/health` and sign-in routes answer where Sane has the same path. Its
-own database adapter, users and sign-in stay until the next steps move them
-onto Sane's (schema, then sign-in). Sane runs only on Postgres, in dev and the
-browser smoke tests too.
+users and sign-in stay its own until the next step moves them onto Sane's.
+Sane runs only on Postgres, in dev, tests and the browser smoke tests too.
+
+### Bugout's tables and migrations
+
+Sane's tables live in the `sane` Postgres schema and Bugout's in the `bugout`
+schema, in one database (Sane's docs/DATA_MODEL.md). Each schema has its own
+Alembic track: Sane's ships inside sane-core, Bugout's is `backend/alembic/`
+(its version table is `bugout.alembic_version`). One command runs both, Sane's
+first, from `backend/`:
+
+```bash
+uv run python -m sane_core.cli db upgrade
+```
+
+The compose `migrate` service, `scripts/dev.sh`, the browser smoke tests and CI
+all run that. `uv run alembic ...` in `backend/` works on Bugout's track alone
+(`alembic check`, `alembic revision --autogenerate`).
+
+- **Group link:** `landmarks.tenant_id` is a real foreign key to
+  `sane.tenants.id` (Sane's `TenantScopedMixin`). Standalone Bugout is one
+  group, slug `bugout` (`BUGOUT_GROUP`), made on first use by
+  `adapters/sql/groups.py::ensure_group`.
+- **Ids** are UUIDv7 strings (`sane_core.database.new_uuid`).
+- **Old databases:** migration 0001 is a fresh baseline in the `bugout` schema.
+  It refuses to run on a database that still has the pre-Sane tables in
+  `public`, so a redeploy can't come up empty beside them: their rows move
+  across with the import script first.
 
 ### Installing sane-core while tortu-ai/sane is private
 
@@ -40,24 +65,26 @@ rewriting logic. The Next.js screens only call the API.
 | Domain logic | `backend/app/domain/` | stdlib + shapely only | stays as it is |
 | Ports | `domain/ports.py` | domain | unchanged; Sane adapters implement them |
 | View models | `domain/views.py` | domain | feed Sane page blocks instead of React props |
-| SQL adapter | `adapters/sql/` | SQLAlchemy | tables move to the plugin's models on `sane_core.database.Base` |
+| SQL adapter | `adapters/sql/` | SQLAlchemy + sane-core | tables in the `bugout` schema, on Sane's mixins |
 | Maps adapter | `adapters/sane/maps.py` | sane-plugin-maps | done: fire and evac layers on Sane's maps plugin |
 | Feed adapter | `adapters/standalone/` | httpx | ORS key and Resend become managed Connections |
 | HTTP | `api/` | FastAPI | routers mount under the plugin's prefix |
 
 ## Sane conventions already in place
 
-- **Tenancy:** `landmarks` carries `tenant_id` + `persona_id` (`String(100)`, one
-  composite index `ix_landmarks_tenant_id_persona_id`). Every read goes through
-  one function, `adapters/sql/base.py::scoped()` (Sane's `scope_to_tenant`).
-  Rows outside the scope are absent (404), never 403. Standalone runs use
-  `local` / `default`; `api/deps.py::tenant_scope` is the only place that
-  decides, and under Sane it becomes `get_tenant_scope`.
+- **Tenancy:** `landmarks` carries `tenant_id` (a foreign key to
+  `sane.tenants`) + `persona_id`, with one composite index
+  `ix_landmarks_tenant_id_persona_id`. Every read goes through Sane's
+  `scope_to_tenant`. Rows outside the scope are absent (404), never 403.
+  Standalone runs use Bugout's one group and the `default` persona;
+  `api/deps.py::tenant_scope` is the only place that decides, and it becomes
+  `get_tenant_scope` once members are Sane users.
 - **Users and invites are not tenant-scoped**, as Sane's `users` isn't.
   Bugout's own visibility rule (your landmarks plus shared ones) sits on top of
   the tenant scope.
-- **Tables:** `String(36)` UUID ids, timezone-aware `created_at`/`updated_at`,
-  Sane's constraint naming convention, plain-text enums with CHECK constraints.
+- **Tables:** `String(36)` UUIDv7 ids, timezone-aware `created_at`/`updated_at`
+  (Sane's mixins), Sane's constraint naming convention, plain-text enums with
+  CHECK constraints.
 - **Errors:** `{error, message, hint?, trace_id}` with Sane's slugs
   (`not_authenticated` 401, `not_allowed` 403, `not_found` 404,
   `validation_error` 422, `upstream_error` 502).
@@ -67,8 +94,9 @@ rewriting logic. The Next.js screens only call the API.
 - **API:** everything under `/api/v1`, health at `/api/v1/health`.
 - **Plugin manifest:** `domain/catalog.py::MANIFEST` mirrors `PluginManifest`.
 
-The conventions were copied before sane-core was a dependency; see
-`backend/NOTICE`. They move onto Sane's own code in the next steps.
+The table conventions now come from sane-core itself. The error envelope and
+session conventions were copied before sane-core was a dependency (see
+`backend/NOTICE`); they move onto Sane's own code with sign-in.
 
 ## Where this differs from Sane today
 
@@ -77,9 +105,9 @@ The conventions were copied before sane-core was a dependency; see
 - **Layout:** none now. The repo is one tree at its root, laid out the way
   `sane init` lays out a Sane app (`backend/app/`, `frontend/`, `deploy/`,
   `scripts/`).
-- **Old Auth.js tables** (`accounts`, `sessions`, `verification_tokens`) are left
-  in place, unused, and excluded from `alembic check`. Ids are `varchar(36)`, as
-  in Sane (migration 0003).
+- **Users, invites and sessions** are Bugout's own tables (`bugout.users`,
+  `bugout.invites`, `bugout.auth_sessions`, `bugout.magic_link_tokens`) until
+  sign-in moves onto Sane's.
 - **Map layers** are served from Bugout's own routes (`/api/v1/map-layers`,
   `/api/v1/map-data`), not the maps plugin's `/api/v1/plugins/maps/*`: those
   need a Sane sign-in, which Bugout moves onto in the sign-in step.
