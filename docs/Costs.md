@@ -1,18 +1,23 @@
 # Costs
 
-Under the Sane App Dev Standard (section 10), an app with no metered costs or
-revenue lists its fixed monthly costs here for the fleet roll-up. Bugout has
-neither yet: it makes no AI calls, takes no payments, and its data feeds are
-free public services.
+Bugout's running costs are declared in
+[`backend/pyproject.toml`](../backend/pyproject.toml), under
+`[[tool.sane.costs.fixed]]`, and served by Sane's costs plugin
+(`sane-plugin-costs`, pinned in `[tool.sane.plugins]`) at
+`GET /api/v1/plugins/costs`. Sane watches no bills: the numbers are only what
+that file says. Change a cost there; it is read once, at startup.
 
-Amounts are blank until Doug fills them in from the invoices.
+Reading them takes a Sane service key with `costs.read`, sent as
+`Authorization: Bearer ...`. Each service that reads them (Helm, for one) gets
+its own app-owned key, so each can be revoked on its own. Sane has no screen
+for issuing keys yet; the plugin's README (tortu-ai/sane, `plugins/costs`)
+shows the short script.
 
-| Service | What it's for | Monthly | Actual or estimate |
-|---|---|---|---|
-| DigitalOcean droplet (shared) | Hosts bugout.report and demo.bugout.report | | Bugout's share of the droplet, split evenly across the apps on it |
-| Domain bugout.report | The site's address | | Annual fee divided by 12 |
-| Resend | Email sign-in links (optional) | | |
-| openrouteservice | Driving routes for the route check | | |
-| NIFC WFIGS, SREC, NWS, Nominatim | Fire, evacuation, weather and address data | $0 | Free public services |
+## Not in the declaration yet
 
-Revenue: none.
+- **Blank amounts.** Hosting (Bugout's share of the DigitalOcean droplet), the
+  bugout.report domain, Resend and openrouteservice have no figure yet. The
+  plugin needs an amount, so each is declared at 0 with a note starting
+  "Amount not filled in yet". Until they are filled in from the invoices, the
+  monthly total understates what Bugout costs.
+- **Revenue:** none. The plugin has no place for revenue.
