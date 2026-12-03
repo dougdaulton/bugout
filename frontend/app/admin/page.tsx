@@ -18,6 +18,18 @@ type AdminOverview = {
   }[];
 };
 
+type AppConnection = {
+  name: string;
+  label: string;
+  type: string;
+  configured: boolean;
+  health: "unknown" | "ok" | "degraded" | "failed" | null;
+  lastUsedAt: string | null;
+  updatedAt: string | null;
+  seedEnv: string | null;
+  editable: boolean;
+};
+
 function shortDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleDateString() : "";
 }
@@ -26,7 +38,10 @@ export default async function AdminPage() {
   const me = await requireUser();
   if (me.role !== "admin") redirect("/map");
 
-  const overview = await serverApi<AdminOverview>("/api/v1/admin");
+  const [overview, keys] = await Promise.all([
+    serverApi<AdminOverview>("/api/v1/admin"),
+    serverApi<{ connections: AppConnection[] }>("/api/v1/admin/connections"),
+  ]);
 
   // ---- server actions (the backend checks the admin role and the email) ----
   async function addInvite(formData: FormData) {
@@ -49,6 +64,20 @@ export default async function AdminPage() {
         method: "DELETE",
       }).catch(() => {});
     }
+    revalidatePath("/admin");
+  }
+
+  async function setServiceKey(formData: FormData) {
+    "use server";
+    const name = String(formData.get("name") ?? "");
+    const apiKey = String(formData.get("apiKey") ?? "").trim();
+    if (!name || !apiKey) return;
+    await serverApi(`/api/v1/admin/connections/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      body: { apiKey },
+    }).catch(() => {
+      /* not an admin, or an empty key: nothing changes */
+    });
     revalidatePath("/admin");
   }
 
@@ -162,6 +191,65 @@ export default async function AdminPage() {
         <p className="mt-2 text-xs text-gray-500">
           The owner{overview.ownerEmail ? ` (${overview.ownerEmail})` : ""} is always admin. You can also
           pre-approve accounts via the <code>ALLOWED_EMAILS</code> env var.
+        </p>
+      </section>
+
+      {/* Service keys: the app's Sane Connections */}
+      <section className="mt-6">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+          Service keys
+        </h2>
+        <ul className="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-200">
+          {keys.connections.map((k) => (
+            <li key={`${k.type}:${k.name}`} className="px-3 py-2 text-sm">
+              <div className="flex items-center gap-3">
+                <span className="min-w-0 flex-1 truncate">{k.label}</span>
+                <span
+                  className={
+                    "flex-none rounded-full px-2 py-0.5 text-xs font-semibold " +
+                    (!k.configured
+                      ? "bg-gray-100 text-gray-600"
+                      : k.health === "failed"
+                        ? "bg-red-50 text-red-700"
+                        : k.health === "ok"
+                          ? "bg-green-50 text-green-700"
+                          : "bg-gray-100 text-gray-600")
+                  }
+                >
+                  {!k.configured ? "not set" : k.health === "unknown" ? "not used yet" : k.health}
+                </span>
+                {k.lastUsedAt ? (
+                  <span className="flex-none text-xs text-gray-500">
+                    used {shortDate(k.lastUsedAt)}
+                  </span>
+                ) : null}
+              </div>
+              {k.editable ? (
+                <form action={setServiceKey} className="mt-2 flex gap-2">
+                  <input type="hidden" name="name" value={k.name} />
+                  <input
+                    name="apiKey"
+                    type="password"
+                    required
+                    autoComplete="off"
+                    aria-label={`New key for ${k.label}`}
+                    placeholder={k.configured ? "Paste a new key to replace it" : "Paste the key"}
+                    className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50"
+                  >
+                    {k.configured ? "Replace" : "Save"}
+                  </button>
+                </form>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-gray-500">
+          Keys are stored encrypted (Sane Connections) and never shown again. Without the
+          openrouteservice key, the route check draws a straight line.
         </p>
       </section>
     </main>

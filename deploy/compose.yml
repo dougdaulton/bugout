@@ -18,7 +18,9 @@ x-backend-env: &backend-env
   # Bugout's names; the API fills sane-core's sign-in settings from them
   # (backend/app/sane_env.py): AUTH_URL gives APP_BASE_URL and ALLOWED_ORIGINS,
   # OWNER_EMAIL + ALLOWED_EMAILS the sign-up allowlist, AUTH_GOOGLE_* the
-  # Google client, RESEND_API_KEY the emailed sign-in link.
+  # Google client, RESEND_API_KEY the emailed sign-in link (sane-core reads it
+  # under that name). OPENROUTESERVICE_API_KEY seeds the app's openrouteservice
+  # Connection on first start; after that the stored Connection is used.
   AUTH_URL: ${AUTH_URL:-http://localhost:3000}
   OWNER_EMAIL:
   ALLOWED_EMAILS:
