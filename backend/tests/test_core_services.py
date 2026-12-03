@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.access import AccessDenied, AccessPolicy, AccessService, InviteService
+from app.domain.access import AccessPolicy, AccessService, InviteService, NotAMember
 from app.domain.errors import AdminRequired, Forbidden, NotFound, UpstreamError, ValidationFailed
 from app.domain.hazards import (
     AlertService,
@@ -9,7 +9,7 @@ from app.domain.hazards import (
     RouteDangerService,
 )
 from app.domain.landmarks import LandmarkService, validate_draft, validate_patch
-from app.domain.models import Principal, RouteResult, Scope
+from app.domain.models import Account, Principal, RouteResult, Scope
 
 from .fakes import (
     FakeAlerts,
@@ -23,9 +23,9 @@ from .fakes import (
 
 pytestmark = pytest.mark.anyio
 
-ADMIN = Principal("admin-1", "admin@example.com", "Admin", None, "admin")
-ALICE = Principal("alice", "alice@example.com", "Alice", None, "member")
-BOB = Principal("bob", "bob@example.com", "Bob", None, "member")
+ADMIN = Principal("admin-1", "admin@example.com", "Admin", "admin")
+ALICE = Principal("alice", "alice@example.com", "Alice", "member")
+BOB = Principal("bob", "bob@example.com", "Bob", "member")
 
 
 def scope(p: Principal, tenant: str = "local") -> Scope:
@@ -196,25 +196,51 @@ async def test_geocode():
 # ---- access -------------------------------------------------------------------
 
 
-async def test_sign_in_gate():
+def account(members: MemoryMembers, uid: str, email: str, verified: bool = True) -> Account:
+    members.know(uid, email.strip().lower(), uid.title())
+    return Account(id=uid, email=email, name=uid.title(), email_verified=verified)
+
+
+async def test_join_gate():
     members, invites = MemoryMembers(), MemoryInvites()
     policy = AccessPolicy(
-        owner_email="Owner@Example.com", allowed_emails=frozenset({"friend@example.com"})
+        owner_email="Owner@Example.com",
+        allowed_emails=frozenset({"friend@example.com"}),
+        allowed_domains=frozenset({"crew.example.org"}),
     )
     access = AccessService(members, invites, policy)
 
-    owner = await access.sign_in(" owner@example.com ")
-    assert owner.role == "admin" and owner.email == "owner@example.com"
-    assert (await access.sign_in("friend@example.com")).role == "member"
-    with pytest.raises(AccessDenied):
-        await access.sign_in("stranger@example.com")
+    owner = await access.join(account(members, "owner", " owner@example.com "))
+    assert owner.role == "admin"
+    assert (await access.join(account(members, "friend", "friend@example.com"))).role == "member"
+    assert (await access.join(account(members, "crew", "a@crew.example.org"))).role == "member"
+    with pytest.raises(NotAMember):
+        await access.join(account(members, "stranger", "stranger@example.com"))
+    # An email no provider proved joins nobody, even the owner's.
+    with pytest.raises(NotAMember):
+        await access.join(account(members, "fake", "owner@example.com", verified=False))
 
     await invites.add(email="new@example.com", invited_by=owner.id)
-    new = await access.sign_in("new@example.com")
-    assert (await invites.find_pending("new@example.com")) is None
-    assert new.role == "member"
-    # Existing members get back in even after the invite is used.
-    assert (await access.sign_in("new@example.com")).id == new.id
+    new = await access.join(account(members, "new", "new@example.com"))
+    assert new.role == "member" and not await invites.exists("new@example.com")
+    assert (await members.membership("new")).status == "approved"
+    # A member gets back in after the invite is used, verified or not.
+    assert (await access.join(account(members, "new", "new@example.com", False))).id == "new"
+
+
+async def test_removed_member_needs_a_new_invite():
+    members, invites = MemoryMembers(), MemoryInvites()
+    policy = AccessPolicy(owner_email="owner@example.com", allowed_emails=frozenset({"f@x.io"}))
+    access = AccessService(members, invites, policy)
+    await access.join(account(members, "f", "f@x.io"))
+    await access.join(account(members, "owner", "owner@example.com"))
+    members.remove("f")
+    members.remove("owner")
+    with pytest.raises(NotAMember):  # the allowlist admits newcomers, not the removed
+        await access.join(account(members, "f", "f@x.io"))
+    assert (await access.join(account(members, "owner", "owner@example.com"))).is_admin
+    await invites.add(email="f@x.io", invited_by="owner")
+    assert (await access.join(account(members, "f", "f@x.io"))).role == "member"
 
 
 async def test_invite_admin_only_and_dedupe():
@@ -227,6 +253,9 @@ async def test_invite_admin_only_and_dedupe():
     first = await svc.add(ADMIN, "X@Example.com")
     assert first and first.email == "x@example.com"
     assert await svc.add(ADMIN, "x@example.com") is None
+    members.know("m1", "member@example.com")
+    await members.add("m1", "member")
+    assert await svc.add(ADMIN, "member@example.com") is None  # already a member
     pending, _ = await svc.overview(ADMIN)
     assert [i.email for i in pending] == ["x@example.com"]
     await svc.remove(ADMIN, first.id)

@@ -1,4 +1,10 @@
-"""Who may sign in, what role they get, and the admin's invite list."""
+"""Who is a member of Bugout's group, what role they get, and the admin's invite list.
+
+Signing in is the sign-in provider's job (Sane). This decides what a
+signed-in account may do here: a member of Bugout's group may use Bugout, and
+an account that isn't one yet joins on its first visit when its email is
+pre-approved (the owner, the allowlist) or holds an open invite.
+"""
 
 from __future__ import annotations
 
@@ -6,14 +12,16 @@ import re
 from dataclasses import dataclass, field
 
 from .errors import AdminRequired, BugoutError, ValidationFailed
-from .models import Invite, Member, Principal, Role
+from .models import Account, Invite, Member, Principal, Role
 from .ports import InviteRepository, MemberRepository
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-class AccessDenied(BugoutError):
-    slug = "access_denied"
+class NotAMember(BugoutError):
+    """Signed in, but not a member of Bugout's group (and not invited)."""
+
+    slug = "not_a_member"
     status = 403
 
 
@@ -23,10 +31,11 @@ def normalize_email(email: str | None) -> str:
 
 @dataclass(frozen=True)
 class AccessPolicy:
-    """Allowlist gate: the owner, ALLOWED_EMAILS, existing members, or a pending invite."""
+    """Pre-approval: the owner, listed addresses, or addresses at listed domains."""
 
     owner_email: str | None = None
     allowed_emails: frozenset[str] = field(default_factory=frozenset)
+    allowed_domains: frozenset[str] = field(default_factory=frozenset)
 
     def is_owner(self, email: str | None) -> bool:
         return bool(self.owner_email) and normalize_email(email) == normalize_email(
@@ -35,7 +44,12 @@ class AccessPolicy:
 
     def is_preapproved(self, email: str | None) -> bool:
         e = normalize_email(email)
-        return bool(e) and (self.is_owner(e) or e in self.allowed_emails)
+        if not e:
+            return False
+        if self.is_owner(e) or e in self.allowed_emails:
+            return True
+        _local, at, domain = e.rpartition("@")
+        return bool(at) and domain in self.allowed_domains
 
     def initial_role(self, email: str | None) -> Role:
         return "admin" if self.is_owner(email) else "member"
@@ -49,32 +63,34 @@ class AccessService:
         self.invites = invites
         self.policy = policy
 
-    async def may_sign_in(self, email: str | None) -> bool:
-        e = normalize_email(email)
-        if not e:
-            return False
-        if self.policy.is_preapproved(e):
-            return True
-        if await self.members.find_by_email(e):
-            return True
-        return await self.invites.find_pending(e) is not None
+    async def join(self, account: Account) -> Principal:
+        """The account as a member of Bugout's group, joining it if it may.
 
-    async def sign_in(
-        self, email: str | None, *, name: str | None = None, image: str | None = None
-    ) -> Principal:
-        """Resolve (or create) the member for a verified email, or raise AccessDenied."""
-        e = normalize_email(email)
-        if not await self.may_sign_in(e):
-            raise AccessDenied("That account isn't on the invite list yet")
-        member = await self.members.find_by_email(e)
-        if member is None:
-            member = await self.members.create(
-                email=e, name=name, image=image, role=self.policy.initial_role(e)
-            )
-        invite = await self.invites.find_pending(e)
+        An approved member is let in as they are. Otherwise, with a proved
+        email: an open invite lets them (back) in with the invite's role; an
+        account that never had a membership joins when its email is
+        pre-approved, as admin if it is the owner's. The owner may also come
+        back after being removed. Anyone else is ``NotAMember``.
+        """
+        current = await self.members.membership(account.id)
+        if current is not None and current.status == "approved":
+            return self._principal(account, current.role)
+        email = normalize_email(account.email)
+        if not (account.email_verified and email):
+            raise NotAMember("This account isn't a member of this Bugout")
+        invite = await self.invites.claim(email, account.id)
         if invite is not None:
-            await self.invites.accept(invite.id, member.id)
-        return member
+            await self.members.add(account.id, invite.role, invited_by=invite.invited_by)
+            return self._principal(account, invite.role)
+        if self.policy.is_preapproved(email) and (current is None or self.policy.is_owner(email)):
+            role = self.policy.initial_role(email)
+            await self.members.add(account.id, role)
+            return self._principal(account, role)
+        raise NotAMember("This account isn't on the invite list yet")
+
+    @staticmethod
+    def _principal(account: Account, role: Role) -> Principal:
+        return Principal(id=account.id, email=account.email, name=account.name, role=role)
 
 
 class InviteService:
@@ -104,6 +120,4 @@ class InviteService:
 
     async def overview(self, admin: Principal) -> tuple[list[Invite], list[Member]]:
         self._require_admin(admin)
-        invites = await self.invites.list_all()
-        members = await self.members.list_members()
-        return [i for i in invites if i.accepted_at is None], members
+        return await self.invites.list_open(), await self.members.list_members()
