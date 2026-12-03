@@ -7,11 +7,11 @@ from dataclasses import dataclass, field
 import httpx
 from sane_core.config import Settings as SaneSettings
 from sane_core.config import get_settings as sane_settings
-from sane_core.demo import DEMO_GROUP_SLUG
+from sane_core.demo import DemoNotSeededError
 
 from ..adapters.sane.maps import MapsHazardFeed, bugout_layers, register_layers
 from ..adapters.sql.database import Database
-from ..adapters.sql.groups import ensure_group, find_group
+from ..adapters.sql.groups import ensure_group, find_demo_group
 from ..adapters.standalone.feeds import (
     NominatimGeocoder,
     NwsAlertFeed,
@@ -87,14 +87,16 @@ class Container:
         """The id of Bugout's group in ``sane.tenants``.
 
         Standalone: the ``bugout`` group, made on first use. A demo site uses
-        Sane's demo group, which Sane's demo seed makes (at startup, see
-        ``app.py``); it is looked up every time, as a demo reset remakes it.
+        Sane's demo group, which Sane's demo seed makes (``app.cli demo seed``
+        at deploy, then the job worker's reset); it is looked up every time,
+        as each reset remakes it. Before the first seed, Sane's
+        ``demo_not_seeded`` (503).
         """
         if self.settings.demo:
             async for s in self.db.session():
-                found = await find_group(s, DEMO_GROUP_SLUG)
+                found = await find_demo_group(s)
             if found is None:
-                raise RuntimeError("The demo data isn't seeded yet (python -m app.cli demo seed)")
+                raise DemoNotSeededError
             return found
         if self._group_id is None:
             async for s in self.db.session():
