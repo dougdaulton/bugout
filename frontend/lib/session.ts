@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
 import { serverApi } from "@/lib/api/server";
+import type { DemoInfo } from "@/lib/demo";
 
 /** Sane's signed-in user: GET /api/v1/auth/me (Sane's UserPublic). */
 export type SaneUser = {
@@ -66,7 +67,8 @@ export type Providers = {
   password: boolean;
   magic_link: boolean;
   oauth: string[];
-  demo: { reset_every_minutes: number; next_reset_at: string } | null;
+  /** Set only on a demo site: how often Sane's worker resets its data. */
+  demo: DemoInfo | null;
 };
 
 export function signInProviders(): Promise<Providers> {

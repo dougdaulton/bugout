@@ -1,4 +1,5 @@
-# Demo mode: fictional data, Sane's one-click demo sign-in, a made-up fire.
+# Demo mode: fictional data, Sane's one-click demo sign-in, a made-up fire, and
+# Sane's job worker resetting the data on DEMO_RESET_CRON (every 6 hours).
 #
 # On your machine (then open http://localhost:3000):
 #   docker compose -f compose.yml -f compose.demo.yml up --build
@@ -8,13 +9,23 @@
 
 name: bugout-demo
 
+# A demo site runs with ENV=production (compose.yml's default), and Sane's reset
+# deletes rows, so it also needs DEMO_ALLOW_PRODUCTION_RESET. No other install
+# sets it.
+x-demo-env: &demo-env
+  DEMO: "1"
+  DEMO_ALLOW_PRODUCTION_RESET: "true"
+
 services:
   migrate:
-    environment:
-      DEMO: "1"
+    # Migrations, then Sane's demo seed (does nothing when the data is there).
+    command: ["sh", "-c", "python -m app.cli db upgrade && python -m app.cli demo seed"]
+    environment: *demo-env
   backend:
-    environment:
-      DEMO: "1"
+    environment: *demo-env
+  worker:
+    profiles: !reset []
+    environment: *demo-env
   frontend:
     ports:
       - "127.0.0.1:${DEMO_PORT:-3000}:3000"

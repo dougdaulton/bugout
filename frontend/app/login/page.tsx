@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { signOut } from "@/lib/actions";
 import { getSessionState, signInProviders } from "@/lib/session";
 import { DemoSignIn, EmailSignIn } from "@/components/SignIn";
+import { resetInterval } from "@/lib/demo";
 
 // Why the visitor is back here: Sane's sign-in notices, plus Bugout's own,
 // each to its string under bugout.login.notice.
@@ -56,11 +57,11 @@ export default async function LoginPage({
           </form>
         ) : null}
 
-        {DEMO_MODE ? (
+        {providers.demo ? (
           <div className="mt-6 space-y-3">
             <DemoSignIn />
             <p className="text-center text-xs text-gray-500">
-              {t("login.demo.note")}
+              {t("login.demo.note", { every: t("demo.resetEvery", resetInterval(providers.demo)) })}
             </p>
           </div>
         ) : (

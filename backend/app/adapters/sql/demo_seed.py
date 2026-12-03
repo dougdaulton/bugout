@@ -11,8 +11,11 @@ Its ``wipe`` runs before Sane deletes the demo group on a reset, and removes
 the demo landmarks first: ``landmarks.tenant_id`` won't let a group that
 still owns rows be deleted.
 
-Importing this module registers the seeder. The API imports it, and Sane's
-CLI (``python -m app.cli demo seed|reset``) does through ``JOBS_MODULES``.
+Importing this module registers the seeder. It is Bugout's ``JOBS_MODULES``
+entry (``app/sane_env.py``), so the two places that seed or reset import it:
+Sane's CLI (``python -m app.cli demo seed|reset``) and Sane's job worker
+(``python -m app.cli jobs worker``), which runs ``sane:demo_reset`` on
+``DEMO_RESET_CRON``. The API itself never seeds or resets.
 """
 
 from __future__ import annotations

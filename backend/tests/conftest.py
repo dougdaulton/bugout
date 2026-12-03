@@ -18,9 +18,14 @@ from collections.abc import Iterator
 
 import pytest
 from sane_core.config import get_settings as sane_settings
+from sane_core.database import reset_engine
+from sane_core.jobs import import_job_modules
 from sane_core.migrations import upgrade_database
+from sane_core.plugins.builtin.oauth_connect import magic_link as sane_magic_link
+from sane_core.security.ratelimit import reset_rate_limits
 
 BACKEND = Path(__file__).resolve().parents[1]
+ORIGIN = "http://testserver"
 
 needs_postgres = pytest.mark.skipif(
     not os.environ.get("TEST_POSTGRES_URL"), reason="set TEST_POSTGRES_URL to run"
@@ -63,6 +68,31 @@ def database_url() -> str:
     url = fresh_postgres(base, scratch_db_name("bugout_test"))
     migrate(url)
     return url
+
+
+@pytest.fixture
+async def configure(monkeypatch, database_url):
+    """Set Sane's settings for one test: its database, plus the given env."""
+
+    async def go(**env: str) -> None:
+        monkeypatch.setenv("DATABASE_URL", database_url)
+        monkeypatch.setenv("APP_BASE_URL", ORIGIN)
+        monkeypatch.setenv("ALLOWED_ORIGINS", ORIGIN)
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+        sane_settings.cache_clear()
+        await reset_engine()
+        reset_rate_limits()
+        sane_magic_link.reset_rate_limiters()
+
+    yield go
+    await reset_engine()
+    sane_settings.cache_clear()
+
+
+def load_demo_seeders() -> None:
+    """Register Bugout's demo seeder as Sane's CLI and job worker do: JOBS_MODULES."""
+    import_job_modules(sane_settings().jobs_module_list)
 
 
 def scratch_db_name(name: str) -> str:

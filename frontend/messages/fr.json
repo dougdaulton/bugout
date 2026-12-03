@@ -42,7 +42,7 @@
       },
       "signedInAs": "Connecté en tant que {email}.",
       "demo": {
-        "note": "Données de démonstration fictives · vous vous connectez en tant qu'administrateur du groupe de démonstration."
+        "note": "Données fictives, réinitialisées {every} · vous vous connectez en tant qu'administrateur du groupe de démonstration."
       }
     },
     "verify": {
@@ -490,7 +490,9 @@
         "add": "échec de l’ajout : {message}",
         "delete": "échec de la suppression : {message}",
         "route": "échec de la vérification de l’itinéraire : {message}"
-      }
+      },
+      "demoLabel": "DÉMO",
+      "demoReset": "Les données sont réinitialisées {every}"
     },
     "signIn": {
       "enterAdmin": "Entrer en tant qu'administrateur",
@@ -514,6 +516,9 @@
         "submit": "Continuer",
         "wrongCode": "Ce code n'a pas fonctionné. Essayez le code actuel."
       }
+    },
+    "demo": {
+      "resetEvery": "{unit, select, hours {{count, plural, one {toutes les heures} other {toutes les # heures}}} other {{count, plural, one {toutes les minutes} other {toutes les # minutes}}}}"
     }
   }
 }

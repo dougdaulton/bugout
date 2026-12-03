@@ -31,6 +31,7 @@ export default defineConfig({
     {
       command:
         `cd ../backend && ${backendEnv} uv run python -m app.cli db upgrade && ` +
+        `${backendEnv} uv run python -m app.cli demo seed && ` +
         `${backendEnv} uv run uvicorn app.main:create_app --factory --port 8000`,
       url: "http://localhost:8000/api/v1/health",
       reuseExistingServer: !process.env.CI,

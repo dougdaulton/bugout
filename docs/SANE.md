@@ -41,11 +41,20 @@ the browser smoke tests too.
 - **Google's redirect URI is unchanged:** Bugout points Sane's callback path at
   `/api/auth/callback/{provider}` (`OAUTH_CALLBACK_PATH`; empty restores Sane's
   `/api/v1/auth/oauth/{provider}/callback`) and mounts Sane's callback there.
-- **Demo:** Sane's demo seed makes the demo group and its first three users
-  (`demo@example.com` is the admin and the one-click sign-in); Bugout's seeder
-  (`adapters/sql/demo_seed.py`, registered with Sane and named in
-  `JOBS_MODULES`) names them, adds three more members, their landmarks and two
-  invites. `python -m app.cli demo seed|reset` works too.
+- **Demo:** Sane's demo mode, whole. Sane's demo seed makes the demo group and
+  its first three users (`demo@example.com` is the admin and the one-click
+  sign-in); Bugout's seeder (`adapters/sql/demo_seed.py`, registered with
+  Sane and named in `JOBS_MODULES`) names them, adds three more members (marked
+  as demo data), their landmarks and two invites, and its `wipe` removes the
+  landmarks before Sane deletes the group. The deploy step seeds (`python -m
+  app.cli demo seed`, the demo's `migrate` service); Sane's job worker
+  (`python -m app.cli jobs worker`, the demo's `worker` service) resets on
+  `DEMO_RESET_CRON` (`sane:demo_reset`); Sane's guards decide when a reset may
+  run (`DEMO`, and `DEMO_ALLOW_PRODUCTION_RESET` with `ENV=production`). In
+  demo mode Bugout's group is the one Sane's seed marked (`demo_marks`), and
+  before the first seed Bugout's routes answer Sane's `demo_not_seeded` (503).
+  The screens show Sane's reset interval (`demo` on `/auth/providers`). Only
+  the made-up "Demo Ridge Fire" is Bugout's own.
 
 ### Settings: Bugout's names, Sane's settings
 
@@ -142,7 +151,8 @@ uv run python -m app.cli db upgrade
 ```
 
 The compose `migrate` service, `scripts/dev.sh`, the browser smoke tests and CI
-all run that. `uv run alembic ...` in `backend/` works on Bugout's track alone
+all run that (on a demo, `migrate`, `dev.sh` and the smoke tests then run
+`demo seed`). `uv run alembic ...` in `backend/` works on Bugout's track alone
 (`alembic check`, `alembic revision --autogenerate`).
 
 - **Group link:** `landmarks.tenant_id` is a real foreign key to

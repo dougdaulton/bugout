@@ -42,7 +42,7 @@
       },
       "signedInAs": "Sesión iniciada como {email}.",
       "demo": {
-        "note": "Datos ficticios de demostración · entras como administrador del grupo de demostración."
+        "note": "Datos ficticios, se restablecen {every} · entras como administrador del grupo de demostración."
       }
     },
     "verify": {
@@ -490,7 +490,9 @@
         "add": "no se pudo añadir: {message}",
         "delete": "no se pudo eliminar: {message}",
         "route": "no se pudo comprobar la ruta: {message}"
-      }
+      },
+      "demoLabel": "DEMO",
+      "demoReset": "Los datos se restablecen {every}"
     },
     "signIn": {
       "enterAdmin": "Entrar como administrador",
@@ -514,6 +516,9 @@
         "submit": "Continuar",
         "wrongCode": "Ese código no funcionó. Prueba con el actual."
       }
+    },
+    "demo": {
+      "resetEvery": "{unit, select, hours {{count, plural, one {cada hora} other {cada # horas}}} other {{count, plural, one {cada minuto} other {cada # minutos}}}}"
     }
   }
 }

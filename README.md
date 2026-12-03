@@ -13,7 +13,7 @@ safe?" check.
 
 **Live demo: <https://demo.bugout.report>.** Press **Enter as Admin**. It's
 seeded with fictional people and places and a made-up "Demo Ridge Fire", so
-nothing in it is real.
+nothing in it is real, and it resets itself every 6 hours.
 
 Or run the same demo yourself in one command (Docker, no accounts or keys):
 

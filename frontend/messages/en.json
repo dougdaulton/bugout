@@ -38,7 +38,7 @@
       },
       "signedInAs": "Signed in as {email}.",
       "demo": {
-        "note": "Fictional demo data · you sign in as the demo group's admin."
+        "note": "Fictional data, reset {every} · you sign in as the demo group's admin."
       }
     },
     "verify": {
@@ -486,7 +486,9 @@
         "add": "add failed: {message}",
         "delete": "delete failed: {message}",
         "route": "route check failed: {message}"
-      }
+      },
+      "demoLabel": "DEMO",
+      "demoReset": "Data resets {every}"
     },
     "signIn": {
       "enterAdmin": "Enter as Admin",
@@ -510,6 +512,9 @@
         "submit": "Continue",
         "wrongCode": "That code didn't work. Try the current one."
       }
+    },
+    "demo": {
+      "resetEvery": "{unit, select, hours {{count, plural, one {every hour} other {every # hours}}} other {{count, plural, one {every minute} other {every # minutes}}}}"
     }
   }
 }
