@@ -129,7 +129,7 @@ export function PrepareView() {
             }
           >
             {z.label}
-            <span className="ml-1 text-xs opacity-70">{z.region}</span>
+            <span className="ml-1 text-xs opacity-80">{z.region}</span>
           </button>
         ))}
       </div>
@@ -147,7 +147,7 @@ export function PrepareView() {
             title={HAZARDS[h].blurb}
           >
             {HAZARDS[h].icon} {HAZARDS[h].label}
-            <span className="ml-0.5 rounded bg-white/25 px-1 text-[10px]">
+            <span className="ml-0.5 rounded bg-black/25 px-1 text-[10px]">
               {ACTION_BADGE[ACTION_BY_HAZARD[h]]}
             </span>
           </span>
