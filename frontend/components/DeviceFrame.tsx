@@ -21,11 +21,14 @@ const SIZES: Record<Device, { w: number | null; h: number | null }> = {
 export function DeviceFrame({
   children,
   signOut,
+  signedIn = true,
   userEmail,
   isAdmin = false,
 }: {
   children: React.ReactNode;
   signOut: () => Promise<void>;
+  /** False for a visitor browsing signed out: the footer offers sign-in instead. */
+  signedIn?: boolean;
   userEmail?: string | null;
   isAdmin?: boolean;
 }) {
@@ -106,14 +109,23 @@ export function DeviceFrame({
               ⚙️
             </Link>
           ) : null}
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="rounded-md px-2.5 py-1.5 text-gray-600 hover:bg-gray-100"
+          {signedIn ? (
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="rounded-md px-2.5 py-1.5 text-gray-600 hover:bg-gray-100"
+              >
+                {t("common.signOut")}
+              </button>
+            </form>
+          ) : (
+            <Link
+              href="/login"
+              className="rounded-md px-2.5 py-1.5 font-medium text-brand-700 hover:bg-gray-100"
             >
-              {t("common.signOut")}
-            </button>
-          </form>
+              {t("common.signIn")}
+            </Link>
+          )}
         </div>
       </footer>
     </div>

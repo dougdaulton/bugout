@@ -39,6 +39,11 @@ x-backend-env: &backend-env
   ENV: ${ENV:-production}
   SECRET_KEY:
   CONNECTIONS_MASTER_KEY:
+  # The API is reached only through the screens' server on the compose
+  # network (and the edge proxy before it), so believe their X-Forwarded-For:
+  # the rate limits (sign-in, and the map's public reads) then count each
+  # visitor, not the screens' server as one client. Private ranges only.
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
 
 x-backend-image: &backend-image
   image: ${BACKEND_IMAGE:-bugout-backend:local}

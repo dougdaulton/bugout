@@ -283,7 +283,27 @@ envelope was copied before sane-core was a dependency (see `backend/NOTICE`).
   Connections, which Sane has no routes for.
 - **Map layers** are served from Bugout's own routes (`/api/v1/map-layers`,
   `/api/v1/map-data`), not the maps plugin's `/api/v1/plugins/maps/*`: Bugout's
-  add the evac level and check Bugout membership.
+  add the evac level, and answer without a sign-in (the plugin's own routes
+  need one).
+- **Public reads.** Bugout's map is open to visitors: `/api/v1/zones`,
+  `/map-layers`, `/map-data` and `/alerts` take no session and read nothing
+  about a group or a person (they never look up Bugout's group), so a visitor
+  needs no account and no membership. `/map-data` reads the maps plugin's
+  per-layer cache; `/alerts` goes through `CachedAlertFeed`
+  (`adapters/standalone/feeds.py`: the point rounded to about 100 m, kept
+  `FEED_CACHE_SECONDS`, a failure kept 10 s, one upstream call for concurrent
+  misses). Both are limited per visitor with Sane's rate limiter
+  (`hit_rate_limit` by `client_ip`, scopes `bugout.map_data` and
+  `bugout.alerts`), at Bugout's settings `RATE_LIMIT_MAP_DATA` and
+  `RATE_LIMIT_ALERTS` (default `60/minute;1000/hour`), since Sane has no
+  setting of its own for them; a 429 is Sane's `rate_limited` envelope with
+  `Retry-After`. The zones list and layer styles are fixed and are fetched by
+  the screens' server, so they carry no limit (one limit there would count the
+  screens' server, not each visitor). The client IP is right only when Sane
+  believes the proxies in front of it: `deploy/compose.yml` sets
+  `TRUSTED_PROXIES` to the private ranges, since the API is reachable only
+  from the compose network. Landmarks, `/geocode` and `/route-danger` (which
+  call Nominatim and openrouteservice) and `/admin` stay members only.
 
 ## Maps: the fire and evacuation layers on Sane's maps plugin
 
