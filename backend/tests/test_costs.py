@@ -35,12 +35,14 @@ def test_the_declaration_is_valid() -> None:
     # A bad declaration fails the plugin at boot, so check the real file here.
     declaration = read_declaration(BACKEND / "pyproject.toml")
     assert [cost.name for cost in declaration.fixed] == DECLARED
-    # The doc gave no figures but $0 for free services; a blank says so in its note.
+    # Each amount is a placeholder estimate or a free service, and its note says which.
     for cost in declaration.fixed:
-        assert cost.amount == 0
-        assert cost.note and (
-            cost.note.startswith("Amount not filled in yet.") or "Free" in cost.note
-        )
+        assert cost.note and (cost.note.startswith("Placeholder.") or "Free" in cost.note)
+    # $3.00 hosting a month plus $23.98 a year for the domain.
+    assert (
+        sum(cost.monthly_amount for cost in declaration.fixed)
+        == Decimal("3.00") + Decimal("23.98") / 12
+    )
 
 
 async def test_the_costs_plugin_serves_bugouts_costs(demo_app, database_url) -> None:  # noqa: F811
@@ -80,7 +82,8 @@ async def test_the_costs_plugin_serves_bugouts_costs(demo_app, database_url) -> 
     body = r.json()
     assert [cost["name"] for cost in body["fixed"]] == DECLARED
     assert {cost["currency"] for cost in body["fixed"]} == {"USD"}
-    assert Decimal(body["monthly_totals"]["USD"]) == 0
+    # $3.00 + $23.98 / 12 = $4.998..., rounded to the cent once.
+    assert Decimal(body["monthly_totals"]["USD"]) == Decimal("5.00")
     feeds = body["fixed"][-1]
     assert feeds["provider"] == "NIFC WFIGS, SREC, NWS, Nominatim"
     assert feeds["period"] == "monthly" and feeds["amount"] == "0"
