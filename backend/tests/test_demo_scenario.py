@@ -16,7 +16,7 @@ pytestmark = pytest.mark.anyio
 
 
 def _admin_place(name: str) -> tuple[float, float]:
-    admin = next(u for u in DEMO_USERS if u.id == "demo-admin")
+    admin = next(u for u in DEMO_USERS if u.key == "demo-admin")
     place = next(p for p in admin.places if p.name == name)
     zone = next(z for z in ZONES if z.id == place.zone_id)
     return zone.lng + place.d_lng, zone.lat + place.d_lat

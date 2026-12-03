@@ -94,8 +94,8 @@ export default async function AdminPage() {
           </button>
         </form>
         <p className="mt-1 text-xs text-gray-500">
-          They sign in with Google using that exact email. Removing a pending
-          invite revokes access before they&apos;ve joined.
+          They sign in with Google or an emailed link at that exact email.
+          Removing a pending invite revokes access before they&apos;ve joined.
         </p>
       </section>
 

@@ -11,9 +11,9 @@ safe?" check.
 
 ## See it running
 
-**Live demo: <https://demo.bugout.report>.** Press **Enter as Admin** (or sign
-in as `demo` / `demo`; `user` / `demo` for a member). It's seeded with fictional
-people and places and a made-up "Demo Ridge Fire", so nothing in it is real.
+**Live demo: <https://demo.bugout.report>.** Press **Enter as Admin**. It's
+seeded with fictional people and places and a made-up "Demo Ridge Fire", so
+nothing in it is real.
 
 Or run the same demo yourself in one command (Docker, no accounts or keys):
 
@@ -31,13 +31,14 @@ All of the logic is Python. The screens are a thin Next.js app.
 - **Backend** ([`backend/`](backend)): FastAPI, SQLAlchemy 2
   (async), Alembic, Shapely, Python 3.12 with uv. A pure `domain/` (no web, SQL or
   HTTP imports) sits behind ports; `adapters/` implement them; `api/` serves
-  `/api/v1`. Zone grading, landmarks, the route check, alerts, address lookup,
-  sign-in and the invite list all live here.
+  `/api/v1`. Zone grading, landmarks, the route check, alerts, address lookup
+  and the invite list all live here. Sign-in, sessions and user accounts are
+  sane-core's (`/api/v1/auth/*`).
 - **Screens** ([`frontend/`](frontend)): Next.js 15, React 19,
   Tailwind 4, Leaflet. They render and call the API; Next proxies `/api/*` to it.
-- **Sane-ready.** The backend follows Sane's conventions (tenant/persona scoping
-  with one scoped read, the error envelope, hashed server-side sessions) so it can
-  move onto sane-core as a plugin. See [`docs/SANE.md`](docs/SANE.md).
+- **On sane-core.** The API runs on sane-core: its tables in the `sane` schema,
+  its sign-in, users, sessions and group invites. Members are Sane users in
+  Bugout's group. See [`docs/SANE.md`](docs/SANE.md).
 - **Layout** follows the Sane App Dev Standard: one tree at the repo root, in
   the shape `sane init` writes (`backend/`, `frontend/`, `deploy/`, `scripts/`
   and a committed secrets template, `.env.example`). Bugout is a prototype
@@ -45,9 +46,9 @@ All of the logic is Python. The screens are a thin Next.js app.
 
 ### What it does
 
-- **Sign-in** with Google or an emailed link, invite-gated: the owner is admin,
-  others get in only if invited. Each person sees their own landmarks, plus any
-  the admin shares.
+- **Sign-in** with Google or an emailed link (sane-core's), invite-gated: the
+  owner is admin, others get in only if invited or on `ALLOWED_EMAILS`. Each
+  person sees their own landmarks, plus any the admin shares.
 - **Landmarks** (`home`, `rally`, `person`, `place`), each graded by the zone it
   sits in: **green** Level 1 Ready, **yellow** Level 2 Set, **red** Level 3 Go,
   **slate** no active order. If the evacuation data can't be loaded, places show
@@ -69,7 +70,7 @@ so an empty evacuation overlay with fire showing is expected, not a bug.
 Every pull request runs [CI](.github/workflows/ci.yml):
 
 - **Backend:** ruff (lint and format), pytest on Postgres, and the deploy
-  step (`python -m sane_core.cli db upgrade`) + `alembic check` on an empty
+  step (`python -m app.cli db upgrade`) + `alembic check` on an empty
   Postgres, so a model change without a migration fails.
 - **Screens:** type-check, ESLint, a production build, and browser smoke tests
   (Playwright) against demo mode: sign-in, the Level 2 banner, the
@@ -141,15 +142,20 @@ any `.env*` file but the template, or if the template holds a value.
 
 | Variable | What it's for |
 |---|---|
-| `AUTH_SECRET` | Signs the OAuth state cookie. Required whenever the site is https. |
+| `SECRET_KEY` / `CONNECTIONS_MASTER_KEY` | sane-core's keys (it signs sessions with them). |
 | `OWNER_EMAIL` | The admin account: the Google account you sign in with. |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google OAuth client. Redirect URI `https://<site>/api/auth/callback/google`. |
 | `POSTGRES_PASSWORD` | The production database password. |
 | `OPENROUTESERVICE_API_KEY` | Real driving routes. Without it, the route check uses a straight line. |
-| `RESEND_API_KEY` | Optional: email sign-in links. |
+| `RESEND_API_KEY` | Optional: email sign-in links. Without it they're off in production. |
 | `ALLOWED_EMAILS` | Optional: extra accounts allowed in without an invite. |
 
-Admins manage the invite list at `/admin`.
+`AUTH_SECRET` is gone: sessions are sane-core's. The API maps these names onto
+sane-core's own settings (`backend/app/sane_env.py`): `AUTH_URL` gives
+`APP_BASE_URL` and `ALLOWED_ORIGINS`, `OWNER_EMAIL` + `ALLOWED_EMAILS` the
+sign-up allowlist (`SIGNUP_MODE=allowlist`), `AUTH_GOOGLE_*` the Google client.
+A sane-core name set on its own wins. Admins manage the invite list at `/admin`;
+an invite lets that address sign up and join, and nothing is emailed.
 
 ### Deploy
 

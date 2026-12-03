@@ -1,6 +1,7 @@
 # demo.bugout.report behind the shared Caddy, once the droplet has it (until
 # then, compose.demo-traefik.yml). From this folder, with the demo's own
-# AUTH_SECRET exported (not production's; see README.md here, step 8):
+# SECRET_KEY and CONNECTIONS_MASTER_KEY exported (not production's; see
+# README.md here, step 8):
 #   docker compose -f compose.yml -f compose.demo.yml -f compose.demo-edge.yml up -d
 # Its own project, database and volume, so it never touches production.
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_EXACT = new Set(["/", "/login", "/login/verify"]);
+const PUBLIC_EXACT = new Set(["/", "/login", "/login/two-step", "/auth/verify"]);
 // /api/* is proxied to the Python backend, which does its own auth checks.
 const PUBLIC_PREFIXES = ["/api/"];
 

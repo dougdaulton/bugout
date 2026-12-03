@@ -12,17 +12,20 @@ From `deploy/`:
 docker compose -f compose.yml -f compose.demo.yml up --build
 ```
 
-Open http://localhost:3000 and press **Enter as Admin** or **Enter as Member**.
-No accounts, keys or 1Password needed. `DEMO_PORT=8080` serves it on another port.
+Open http://localhost:3000 and press **Enter as Admin**. No accounts, keys or
+1Password needed. `DEMO_PORT=8080` serves it on another port.
 
 ## What demo mode changes
 
-- **Sign-in:** Google and email sign-in are replaced by a demo login that only
-  exists when `DEMO=1` (`POST /api/v1/auth/demo`). Two logins, password `demo`:
-  `demo` (admin) and `user` (a member).
-- **Data:** on start the API runs `seed_demo()` (idempotent): one admin and five
-  fictional members with landmarks across all 12 Zones of Concern, shared
-  landmarks and pending invites. All accounts are fictional `@example.com`.
+- **Sign-in:** Google and email sign-in are replaced by sane-core's one-click
+  demo sign-in, which only exists when `DEMO=1` (`POST /api/v1/auth/demo`). It
+  signs in as `demo@example.com`, the demo group's admin. (The old member login
+  is gone; Sane's demo has one sign-in user.)
+- **Data:** on start the API runs Sane's `seed_demo()` (idempotent), which runs
+  Bugout's seeder: one admin and five fictional members (Sane users in Sane's
+  demo group) with landmarks across all 12 Zones of Concern, shared landmarks
+  and pending invites. All accounts are fictional `@example.com`.
+  `python -m app.cli demo reset` wipes and re-seeds it.
 - **Hazards:** the live fire and evacuation layers are replaced by a made-up
   "Demo Ridge Fire" with Level 1, 2 and 3 zones east of Spokane, so the colors,
   banners and route check have something to show. The map labels it DEMO.
@@ -31,7 +34,8 @@ No accounts, keys or 1Password needed. `DEMO_PORT=8080` serves it on another por
 ## demo.bugout.report
 
 The hosted demo runs on Rivendell from the same GHCR images as production, with
-its own `AUTH_SECRET` (an https cookie needs a real one). The exact steps are
+its own sane-core keys (`SECRET_KEY`, `CONNECTIONS_MASTER_KEY`), not
+production's. The exact steps are
 in [`deploy/README.md`](deploy/README.md), step 8. While Rivendell runs Traefik
 the demo uses `compose.demo-traefik.yml`; once it moves to the shared Caddy,
 `compose.demo-edge.yml` takes its place.
