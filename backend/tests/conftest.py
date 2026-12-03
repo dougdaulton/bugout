@@ -13,12 +13,18 @@ os.environ.setdefault("CONNECTIONS_MASTER_KEY", "dGVzdC1vbmx5LWNvbm5lY3Rpb25zLWt
 os.environ.setdefault("REGISTRY_HEALTH_INTERVAL_SECONDS", "0")
 os.environ.setdefault("I18N_OVERRIDES_REFRESH_SECONDS", "0")
 
-import pytest
-from alembic.config import Config
+import contextlib
+from collections.abc import Iterator
 
-from alembic import command
+import pytest
+from sane_core.config import get_settings as sane_settings
+from sane_core.migrations import upgrade_database
 
 BACKEND = Path(__file__).resolve().parents[1]
+
+needs_postgres = pytest.mark.skipif(
+    not os.environ.get("TEST_POSTGRES_URL"), reason="set TEST_POSTGRES_URL to run"
+)
 
 
 @pytest.fixture
@@ -26,32 +32,40 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-def migrate(url: str, revision: str = "head") -> None:
-    cfg = Config(str(BACKEND / "alembic.ini"))
-    cfg.attributes["url"] = url
-    cfg.attributes["configure_logger"] = False
-    command.upgrade(cfg, revision)
+@contextlib.contextmanager
+def _database_url(url: str) -> Iterator[None]:
+    """Point Sane's settings (and Bugout's) at ``url`` for the duration."""
+    before = os.environ.get("DATABASE_URL")
+    os.environ["DATABASE_URL"] = url
+    sane_settings.cache_clear()
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = before
+        sane_settings.cache_clear()
 
 
-def _postgres_params() -> list:
-    params = [pytest.param("sqlite", id="sqlite")]
-    if os.environ.get("TEST_POSTGRES_URL"):
-        params.append(pytest.param("postgres", id="postgres"))
-    return params
+def migrate(url: str) -> None:
+    """The deploy step: Sane's track to head, then Bugout's (sane_core.cli db upgrade)."""
+    with _database_url(url):
+        upgrade_database(BACKEND / "alembic.ini")
 
 
-@pytest.fixture(params=_postgres_params())
-def database_url(request, tmp_path) -> str:
-    """A freshly migrated database: SQLite always, Postgres when TEST_POSTGRES_URL is set."""
-    if request.param == "sqlite":
-        url = f"sqlite+aiosqlite:///{tmp_path / 'bugout.db'}"
-    else:
-        url = _fresh_postgres(os.environ["TEST_POSTGRES_URL"], "bugout_test")
+@pytest.fixture
+def database_url() -> str:
+    """A freshly migrated Postgres database (Sane rejects SQLite)."""
+    base = os.environ.get("TEST_POSTGRES_URL")
+    if not base:
+        pytest.skip("set TEST_POSTGRES_URL to run")
+    url = fresh_postgres(base, "bugout_test")
     migrate(url)
     return url
 
 
-def _fresh_postgres(base_url: str, name: str) -> str:
+def fresh_postgres(base_url: str, name: str) -> str:
     """Drop and recreate ``name`` on the server in ``base_url``; return its URL."""
     import asyncio
 

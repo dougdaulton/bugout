@@ -1,4 +1,4 @@
-"""ORM tables. Post-migration shape of the database (see alembic/versions)."""
+"""ORM tables in the ``bugout`` schema (see alembic/versions)."""
 
 from __future__ import annotations
 
@@ -39,11 +39,11 @@ class InviteRow(Base, UUIDMixin):
 
     email: Mapped[str] = mapped_column(Text, nullable=False)
     invited_by: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="SET NULL")
+        String(36), ForeignKey(UserRow.id, ondelete="SET NULL")
     )
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     accepted_by_user_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="SET NULL")
+        String(36), ForeignKey(UserRow.id, ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
@@ -51,9 +51,11 @@ class InviteRow(Base, UUIDMixin):
 
 
 class LandmarkRow(Base, UUIDMixin, TimestampMixin, TenantScopedMixin):
+    """A pin on the map. Owned by a group: ``tenant_id`` points at ``sane.tenants``."""
+
     __tablename__ = "landmarks"
     user_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+        String(36), ForeignKey(UserRow.id, ondelete="CASCADE"), nullable=False
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[str] = mapped_column(String(20), nullable=False, default="place")
@@ -71,7 +73,7 @@ class SessionRow(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     user_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        String(36), ForeignKey(UserRow.id, ondelete="CASCADE"), nullable=False, index=True
     )
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
