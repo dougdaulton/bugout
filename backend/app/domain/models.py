@@ -179,5 +179,7 @@ class MapData:
     fire_perimeters: FeatureCollection
     fire_locations: FeatureCollection
     errors: list[str] = field(default_factory=list)
-    # Set when the layers are not live data (the demo's simulated fire).
+    # Set when the layers are not live data (the demo's simulated fire): the
+    # English text, and the key of its string for other languages.
     notice: str | None = None
+    notice_key: str | None = None

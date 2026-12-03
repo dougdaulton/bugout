@@ -1,0 +1,515 @@
+{
+  "bugout": {
+    "app": {
+      "name": "Bugout",
+      "description": "Personal wildfire + evacuation-zone map with your own landmarks. Planning aid only."
+    },
+    "common": {
+      "backToMap": "← Map",
+      "signOut": "Sign out",
+      "cancel": "Cancel"
+    },
+    "language": {
+      "label": "Language",
+      "browserDefault": "Same as my browser",
+      "machineTranslated": "This language was translated by a machine and is still being checked.",
+      "machineShort": "Machine translation"
+    },
+    "role": {
+      "admin": "admin",
+      "member": "member"
+    },
+    "login": {
+      "intro": {
+        "signIn": "Sign in to manage your landmarks and evacuation status.",
+        "demo": "Demo instance — explore a fully-populated Bugout with fictional data."
+      },
+      "google": "Continue with Google",
+      "noMethod": "No sign-in method is configured. Set AUTH_GOOGLE_ID/SECRET (or RESEND_API_KEY) in the API's environment.",
+      "disclaimer": "Planning aid only — trust Alert Spokane / CodeRed & Watch Duty for life-safety.",
+      "officialMap": "Official SREC evacuation map",
+      "notice": {
+        "notAMember": "That account isn't on the invite list yet.",
+        "oauthCancelled": "Google sign-in was cancelled.",
+        "oauthInvalid": "Google sign-in expired. Please try again.",
+        "oauthRejected": "Google couldn't confirm that account. Please try again.",
+        "accountDeleted": "That account has been deleted.",
+        "other": "Sign-in failed. Please try again."
+      },
+      "signedInAs": "Signed in as {email}.",
+      "demo": {
+        "note": "Fictional demo data · you sign in as the demo group's admin."
+      }
+    },
+    "verify": {
+      "intro": "Press the button to finish signing in. The link works once."
+    },
+    "admin": {
+      "title": "Admin · Members",
+      "intro": "Pre-approve who can sign in. Anyone you add here can join with that email; everyone else is blocked.",
+      "invite": {
+        "title": "Pre-approve a member",
+        "placeholder": "person@example.com",
+        "add": "Add",
+        "help": "They sign in with Google or an emailed link at that exact email. Removing a pending invite revokes access before they've joined."
+      },
+      "pending": {
+        "title": "Pending invites ({count, number})",
+        "empty": "No one waiting to join.",
+        "added": "added {date}",
+        "remove": "Remove"
+      },
+      "members": {
+        "title": "Members ({count, number})",
+        "you": "(you)",
+        "joined": "joined {date}",
+        "owner": "The owner is always admin.",
+        "ownerWithEmail": "The owner ({email}) is always admin.",
+        "allowedEmails": "You can also pre-approve accounts via the <code>ALLOWED_EMAILS</code> env var."
+      },
+      "keys": {
+        "title": "Service keys",
+        "notSet": "not set",
+        "notUsed": "not used yet",
+        "health": {
+          "ok": "ok",
+          "degraded": "degraded",
+          "failed": "failed"
+        },
+        "used": "used {date}",
+        "newKeyFor": "New key for {label}",
+        "replacePlaceholder": "Paste a new key to replace it",
+        "placeholder": "Paste the key",
+        "replace": "Replace",
+        "save": "Save",
+        "help": "Keys are stored encrypted (Sane Connections) and never shown again. Without the openrouteservice key, the route check draws a straight line."
+      }
+    },
+    "frame": {
+      "preview": "Preview:",
+      "device": {
+        "phone": "Phone",
+        "tablet": "Tablet",
+        "full": "Desktop"
+      },
+      "deviceSize": "{device} · {width}×{height}",
+      "adminTitle": "Admin — approve members",
+      "adminLabel": "Admin"
+    },
+    "action": {
+      "evacuate": "Go",
+      "shelter": "Stay",
+      "either": "Depends"
+    },
+    "hazard": {
+      "wildfire": {
+        "label": "Wildfire",
+        "blurb": "Fast-moving fire + smoke; evacuation can come with little notice."
+      },
+      "hurricane": {
+        "label": "Hurricane",
+        "blurb": "High wind, storm surge, and flooding; days of warning, then go.",
+        "guidance": "Stay or go depends on your exact spot: evacuate if you're in a storm-surge / evacuation zone, on a barrier island, or in a mobile/manufactured home. Otherwise shelter inland in a sturdy, well-built structure. Learn your local evacuation zone before hurricane season."
+      },
+      "tornado": {
+        "label": "Tornado",
+        "blurb": "Violent wind with minutes of warning; shelter low and interior."
+      },
+      "winter_storm": {
+        "label": "Winter storm",
+        "blurb": "Snow, ice, bomb cyclones, power loss, dangerous cold."
+      },
+      "flood": {
+        "label": "Flood",
+        "blurb": "Rising or flash water; never drive through it; get to high ground."
+      },
+      "earthquake": {
+        "label": "Earthquake",
+        "blurb": "No warning; drop, cover, hold; aftershocks follow."
+      },
+      "tsunami": {
+        "label": "Tsunami",
+        "blurb": "After a coastal quake, get to high ground on foot immediately."
+      },
+      "heat": {
+        "label": "Extreme heat",
+        "blurb": "Prolonged dangerous heat; hydration and cooling are survival gear."
+      },
+      "drought": {
+        "label": "Drought",
+        "blurb": "Water scarcity and elevated fire risk over a long period."
+      }
+    },
+    "source": {
+      "readyKit": "Ready.gov — Build A Kit (FEMA)",
+      "redCross": "American Red Cross — Survival Kit Supplies",
+      "cdc": "CDC — Emergency Preparedness & Response",
+      "readyShelter": "Ready.gov — Shelter (FEMA)",
+      "readyPower": "Ready.gov — Power Outages (FEMA)",
+      "hazard": {
+        "wildfire": "Ready.gov — Wildfires (FEMA)",
+        "hurricane": "Ready.gov — Hurricanes (FEMA)",
+        "tornado": "Ready.gov — Tornadoes (FEMA)",
+        "winter_storm": "Ready.gov — Winter Weather (FEMA)",
+        "flood": "Ready.gov — Floods (FEMA)",
+        "earthquake": "Ready.gov — Earthquakes (FEMA)",
+        "tsunami": "Ready.gov — Tsunamis (FEMA)",
+        "heat": "Ready.gov — Extreme Heat (FEMA)",
+        "drought": "Ready.gov — Drought (FEMA)"
+      }
+    },
+    "kit": {
+      "base": {
+        "title": "Base kit — every household (72 hours)",
+        "items": {
+          "water": "Water — 1 gallon per person per day, 3-day supply",
+          "food": "Non-perishable food — 3-day supply + manual can opener",
+          "meds": "Prescription meds (7 days) + basic first-aid kit",
+          "light": "Flashlight + extra batteries; hand-crank/NOAA weather radio",
+          "power": "Phone charger + backup battery / power bank",
+          "cash": "Cash in small bills",
+          "documents": "Copies of IDs, insurance, deeds, scripts — in a waterproof bag",
+          "tools": "Whistle, multi-tool, duct tape, work gloves",
+          "hygiene": "N95 masks, sanitizer, wet wipes, garbage bags",
+          "clothing": "Change of clothes + sturdy shoes; blanket / emergency bivvy",
+          "plans": "Local paper maps + written contact list + family meet-up plan",
+          "dependents": "Pet food/water/leash; baby/elder supplies as needed"
+        }
+      },
+      "shelter": {
+        "title": "Shelter-in-place kit — staying put (aim for 2 weeks)",
+        "items": {
+          "water": "Water — 1 gal/person/day, 2-week supply + a way to purify (filter, tablets, or unscented bleach)",
+          "food": "Food — 2-week no-cook/non-perishable supply + manual can opener",
+          "sanitation": "Sanitation — bucket toilet + heavy-duty liners, kitty litter, TP, hygiene supplies (sewer/water may be down)",
+          "power": "Backup power — power banks/solar charger; generator + fuel run OUTSIDE only, with a CO detector",
+          "climate": "Stay-warm gear (layers, blankets) AND stay-cool gear (battery fans, cooling towels) — HVAC may fail",
+          "info": "Light + info — flashlights/headlamps, batteries, NOAA weather radio, written contact list",
+          "medical": "First-aid kit + 2-week meds; backup for medical devices (CPAP battery, insulin cooling, O2)",
+          "sealRoom": "Seal-a-room kit — plastic sheeting + duct tape pre-cut for one interior room; N95s (hazmat/smoke)",
+          "fireSafety": "Fire safety — extinguisher; smoke + CO alarms with fresh batteries",
+          "cash": "Cash in small bills (cards/ATMs may be down)",
+          "cooking": "Off-grid cooking — camp stove/grill used OUTSIDE only + fuel; matches/lighter",
+          "comfort": "Comfort + pets — books/games, kids' items; 2-week pet food/water/litter"
+        }
+      },
+      "hazard": {
+        "wildfire": {
+          "respirators": "N95/P100 respirators for smoke; goggles",
+          "clothing": "Cotton/wool clothing (avoid synthetics that melt)",
+          "staged": "Go-bags staged by the door; car fueled, parked facing out",
+          "routes": "Pre-planned evacuation routes (2+) and a rally point",
+          "defensible": "Defensible space cleared; gutters clear; hose accessible"
+        },
+        "hurricane": {
+          "shutters": "Plywood/shutters; sandbags; secure or bring in outdoor items",
+          "fill": "Fill tubs/containers with water; fill the gas tank early",
+          "zone": "Know your evacuation zone, route, and nearest shelter",
+          "waterproof": "Waterproof document pouch; life jackets if flood-prone",
+          "repairs": "Tarp, rope, and basic roof-leak supplies for after"
+        },
+        "tornado": {
+          "safeRoom": "Identify the safe room: interior, lowest floor, no windows",
+          "helmets": "Helmets (bike/sports) + sturdy shoes by the safe room",
+          "radio": "Weather radio with battery backup and alerts on",
+          "whistle": "Whistle to signal if trapped after the storm"
+        },
+        "winter_storm": {
+          "layers": "Warm layers, hats, gloves, extra blankets / sleeping bags",
+          "heat": "Alternate heat source + fuel (and CO detector!)",
+          "snow": "Snow shovel, ice melt/sand; hand & foot warmers",
+          "car": "Winter car kit: blanket, food, sand, jumper cables, flares",
+          "pipes": "Keep faucets dripping to prevent frozen pipes"
+        },
+        "flood": {
+          "route": "Plan a route to higher ground; know it's never safe to drive through water",
+          "dryBags": "Waterproof dry bags; elevate valuables and utilities",
+          "lifeJackets": "Life jackets for non-swimmers / kids",
+          "cleanup": "Rubber boots, gloves; bleach for post-flood cleanup"
+        },
+        "earthquake": {
+          "secure": "Secure tall furniture, water heater, and heavy items to walls",
+          "bedside": "Sturdy shoes + flashlight stored by every bed",
+          "gas": "Gas shut-off wrench at the meter; know how to use it",
+          "drill": "Practice Drop, Cover, and Hold On; pick post-quake meet-up"
+        },
+        "tsunami": {
+          "zone": "Know the inundation zone and the on-foot route to high ground",
+          "move": "After strong coastal shaking, move inland/uphill immediately — don't wait for an alert",
+          "bag": "Grab-and-go bag light enough to move fast on foot"
+        },
+        "heat": {
+          "water": "Extra water + electrolyte packets; cooling towels",
+          "cooling": "Know the nearest cooling centers and their hours",
+          "gear": "Battery fans; light, loose clothing; sunscreen",
+          "vehicles": "Never leave kids/pets/elders in vehicles; check on neighbors"
+        },
+        "drought": {
+          "water": "Store extra water; plan for conservation/rationing",
+          "fuel": "Reduce yard fire fuel; follow burn bans",
+          "supply": "Backup plan for well/water-supply interruptions"
+        }
+      }
+    },
+    "service": {
+      "power": {
+        "name": "Electricity / grid power",
+        "prep": "Backup power + lights; keep fridge/freezer closed; know which meds need refrigeration; surge-protect electronics."
+      },
+      "water": {
+        "name": "Running water",
+        "prep": "Store water ahead; fill tubs/containers before a known event; have a purification method."
+      },
+      "sewer": {
+        "name": "Sewer / flushing toilets",
+        "prep": "Emergency toilet — bucket, liners, kitty litter; conserve and bag waste."
+      },
+      "heat": {
+        "name": "Heat / natural gas",
+        "prep": "Alternate heat source + fuel; layers and blankets; CO detector; keep faucets dripping to avoid frozen pipes."
+      },
+      "comms": {
+        "name": "Internet & cell service",
+        "prep": "Battery NOAA radio for news; written contacts + a family meet-up plan; offline maps; don't rely on apps."
+      },
+      "banking": {
+        "name": "Banking / ATMs / card payments",
+        "prep": "Keep cash in small bills on hand — payment systems need power and network."
+      },
+      "fuel": {
+        "name": "Fuel / gas stations",
+        "prep": "Pumps need electricity — keep your tank at least half full going into a season/event."
+      },
+      "supply": {
+        "name": "Groceries, deliveries & supply chain",
+        "prep": "Stock 2 weeks of food, water, meds, and essentials before you need them."
+      },
+      "trash": {
+        "name": "Trash & mail pickup",
+        "prep": "Extra heavy-duty bags; plan to store and manage waste for a while."
+      },
+      "medical": {
+        "name": "Medical care / pharmacy / fast 911",
+        "prep": "Carry extra meds and basic first-aid skills; expect emergency services to be slower or overwhelmed."
+      }
+    },
+    "prepare": {
+      "title": "Preparedness",
+      "intro": {
+        "bugout": "If you have to leave: a base go-bag plus add-ons for each hazard.",
+        "shelter": "If you have to stay put: supplies for ~2 weeks and the services that may fail."
+      },
+      "mode": {
+        "bugout": "🎒 Bug out",
+        "shelter": "🏠 Shelter in place"
+      },
+      "zoneHazards": "{zone} hazards:",
+      "addOns": "{icon} {hazard} add-ons",
+      "stayOrGo": "{icon} {hazard} — stay or go?",
+      "packed": "{done, number}/{total, number} packed",
+      "print": "Print",
+      "services": {
+        "title": "Services you may have to go without",
+        "intro": "Assume these can fail during a shelter-in-place — and how to cope."
+      },
+      "sources": "Sources",
+      "footer": "Starting checklists, adapted from the sources above — tailor to your household. Planning aid only, not official guidance.",
+      "hazards": "Hazards:"
+    },
+    "status": {
+      "l1": {
+        "label": "Level 1 — Ready",
+        "short": "Level 1",
+        "meaning": "Be aware; prepare to leave. Evacuation is voluntary at this stage."
+      },
+      "l2": {
+        "label": "Level 2 — Set",
+        "short": "Level 2",
+        "meaning": "Significant danger. Be ready to leave at a moment's notice."
+      },
+      "l3": {
+        "label": "Level 3 — Go",
+        "short": "Level 3",
+        "meaning": "Leave immediately. Danger is current or imminent."
+      },
+      "none": {
+        "label": "No active zone",
+        "short": "No active zone",
+        "meaning": "Not inside an active evacuation area right now."
+      },
+      "unknown": {
+        "label": "Status unknown",
+        "short": "Status unknown",
+        "meaning": "Evacuation data couldn't be loaded, so this place can't be checked. Check Alert Spokane."
+      }
+    },
+    "level": {
+      "l1": {
+        "tag": "Level 1",
+        "headline": "READY",
+        "body": "Danger exists in your area — stay tuned to local media. Evacuation is voluntary now, but get your go-bags, documents, meds and pets ready. Special-needs households: start arranging to leave."
+      },
+      "l2": {
+        "tag": "Level 2",
+        "headline": "SET",
+        "body": "Significant danger. Voluntarily relocate to a shelter or outside the area now — or, if you stay, be ready to go at a moment's notice. Crews may not be able to warn you if conditions turn fast."
+      },
+      "l3": {
+        "tag": "Level 3",
+        "headline": "GO NOW",
+        "body": "Danger is current or imminent — leave immediately. Don't stop to gather things. Watch for emergency crews directing the evacuation. If separated, meet at your rally point and do not go back."
+      }
+    },
+    "severity": {
+      "Extreme": "Extreme",
+      "Severe": "Severe",
+      "Moderate": "Moderate",
+      "Minor": "Minor",
+      "Unknown": "Unknown"
+    },
+    "kind": {
+      "home": "Home",
+      "rally": "Rally point",
+      "person": "Person",
+      "place": "Place"
+    },
+    "map": {
+      "regionLabel": "Map of evacuation zones, fires and your places. The Your places list in the panel has the same status for each place.",
+      "home": {
+        "checking": "Checking home evacuation status…",
+        "unknown": "⚠ HOME — STATUS UNKNOWN · evacuation data didn't load",
+        "none": "✓ HOME — No active evacuation order",
+        "l1": "HOME — LEVEL 1 · GET READY",
+        "l2": "⚠ HOME — LEVEL 2 · BE SET (ready to leave now)",
+        "l3": "⛔ HOME — LEVEL 3 · GO NOW (leave immediately)",
+        "unknownHint": "Don't read this as safe. Check Alert Spokane or local news.",
+        "zone": "— {zone}"
+      },
+      "welcome": "👋 Welcome to <b>Bugout</b> — set your home to see if it's at risk.",
+      "setHome": "Set home →",
+      "demoNotice": "DEMO · {notice}",
+      "placing": "Tap the map to drop the new landmark…",
+      "hidePanel": "Hide panel",
+      "disclaimer": "Planning aid — <b>not</b> an official alert. Trust Alert Spokane / CodeRed & Watch Duty for life-safety.",
+      "prepareLink": "🎒 Preparedness — kits & zones →",
+      "zoneTitle": "Zone — {zone}, {region}",
+      "alerts": {
+        "title": "Active alerts",
+        "titleSource": "(NWS)",
+        "empty": "No active alerts for this area.",
+        "severity": "({severity})",
+        "source": "Source: NWS / NOAA (api.weather.gov)"
+      },
+      "places": {
+        "title": "Your places",
+        "tapMap": "+ Tap map",
+        "lookupPlaceholder": "Look up an address…",
+        "find": "Find",
+        "finding": "…",
+        "empty": "No places yet. Search an address above (or tap the map) to drop your home, rally points, and people.",
+        "sharedTitle": "Shared (admin) — shown on everyone's map",
+        "delete": "Delete {name}",
+        "checking": "Checking…"
+      },
+      "newPlace": {
+        "point": "New point @ {lat}, {lng}",
+        "namePlaceholder": "Name (e.g. Home, Rally 1)",
+        "shared": "Shared — show on everyone's map (permanent)",
+        "kindLabel": "Kind of place",
+        "save": "Save"
+      },
+      "marker": {
+        "title": "{name}: {status}",
+        "checking": "checking",
+        "shared": " · shared"
+      },
+      "evacArea": "Evacuation area",
+      "alertFallback": "Alert",
+      "layers": {
+        "title": "Layers",
+        "fire": "Active fire",
+        "fireSource": "(NIFC / FIRMS)",
+        "evac": "Evacuation zones",
+        "evacSource": "(SREC, official)",
+        "alerts": "NWS alerts",
+        "alertsNote": "(dashed; hurricane, tornado, winter…)",
+        "noEvac": "No evacuation zones published right now — SREC posts them when an order is active.",
+        "name": {
+          "evacZones": "evacuation zones",
+          "firePerimeters": "fire perimeters",
+          "fireLocations": "fire locations"
+        }
+      },
+      "route": {
+        "title": "Danger between two points",
+        "intro": "Checks the path for fire perimeters & active Level 2/3 zones. With an OpenRouteService key it follows real <b>driving roads</b>; without one it's a straight line (as-the-crow-flies / line of fire) — <b>not</b> a drivable route.",
+        "fromLabel": "Route from",
+        "from": "From…",
+        "toLabel": "Route to",
+        "to": "To…",
+        "check": "Check the way out",
+        "checking": "Checking route…",
+        "result": {
+          "crossesFire": "⚠️ Route crosses a fire perimeter",
+          "l3": "⚠️ Route passes a Level 3 (Go) zone",
+          "l2": "Caution: route passes a Level 2 (Set) zone",
+          "unknown": "⚠ Can't confirm this route is clear",
+          "clear": "✓ Route looks clear of active danger"
+        },
+        "missing": "Some hazard data didn't load ({layers}), so this check is incomplete.",
+        "driving": "Driving route",
+        "straight": "⚠ Straight line — NOT a drivable route (crow-flies / line of fire)",
+        "distance": " · {distance} mi",
+        "distanceDirect": " · {distance} mi direct",
+        "duration": " · {minutes, number} min drive",
+        "through": "Through: {zones}"
+      },
+      "levels": {
+        "title": "What the levels mean",
+        "adapted": "Adapted from <link>Spokane County’s official Ready, Set, Go! guidance</link>."
+      },
+      "footer": {
+        "refresh": "Refresh",
+        "updating": "updating…",
+        "age": "data as of {time} ({ago})",
+        "ago": "{minutes, plural, =0 {just now} other {# min ago}}",
+        "stale": " · stale",
+        "credits": "Zones: Spokane Regional Emergency Communications (official vector service). Fire: NIFC WFIGS.",
+        "officialMap": "Official SREC map"
+      },
+      "details": "☰ Details",
+      "zones": "Zones",
+      "error": {
+        "load": "load failed: {message}",
+        "layer": "{layer} didn't load: {detail}",
+        "lookup": "address lookup failed: {message}",
+        "add": "add failed: {message}",
+        "delete": "delete failed: {message}",
+        "route": "route check failed: {message}"
+      }
+    },
+    "signIn": {
+      "enterAdmin": "Enter as Admin",
+      "demoNotSeeded": "The demo is being set up. Try again in a minute.",
+      "tooMany": "Too many tries from here. Wait a few minutes and try again.",
+      "failed": "Sign-in failed. Please try again.",
+      "email": {
+        "placeholder": "you@example.com",
+        "submit": "Email me a sign-in link",
+        "invalid": "That doesn't look like an email address.",
+        "sent": "Check your email for a sign-in link."
+      },
+      "verify": {
+        "submit": "Sign in to Bugout",
+        "notInvited": "That email isn't on the invite list yet.",
+        "expired": "That sign-in link has expired or was already used. Ask for a new one."
+      },
+      "twoStep": {
+        "intro": "Enter the code from your authenticator app, or a recovery code.",
+        "placeholder": "123456",
+        "submit": "Continue",
+        "wrongCode": "That code didn't work. Try the current one."
+      }
+    }
+  }
+}
