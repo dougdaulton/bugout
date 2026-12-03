@@ -1,4 +1,4 @@
-# Demo mode: fictional data, demo logins, a made-up fire. Needs no secrets.
+# Demo mode: fictional data, Sane's one-click demo sign-in, a made-up fire.
 #
 # On your machine (then open http://localhost:3000):
 #   docker compose -f compose.yml -f compose.demo.yml up --build

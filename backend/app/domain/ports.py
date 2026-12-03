@@ -16,7 +16,7 @@ from .models import (
     LandmarkDraft,
     LngLat,
     Member,
-    Principal,
+    Membership,
     Role,
     RouteResult,
     Scope,
@@ -40,29 +40,43 @@ class LandmarkRepository(Protocol):
 
 
 class MemberRepository(Protocol):
-    async def get(self, user_id: str) -> Principal | None: ...
+    """Memberships in Bugout's group (Sane's ``memberships``)."""
 
-    async def find_by_email(self, email: str) -> Principal | None: ...
+    async def membership(self, user_id: str) -> Membership | None:
+        """The account's membership in the group, in any status, or None."""
+        ...
 
-    async def create(
-        self, *, email: str, name: str | None, image: str | None, role: Role
-    ) -> Principal: ...
+    async def add(self, user_id: str, role: Role, *, invited_by: str | None = None) -> None:
+        """Make the account an approved member with ``role`` (reusing an old row)."""
+        ...
 
-    async def list_members(self) -> list[Member]: ...
+    async def find_by_email(self, email: str) -> Member | None:
+        """The approved member with this email, if any."""
+        ...
+
+    async def list_members(self) -> list[Member]:
+        """Approved members, oldest first."""
+        ...
 
 
 class InviteRepository(Protocol):
-    async def find_pending(self, email: str) -> Invite | None: ...
+    """Open invites to Bugout's group (Sane's ``invites``)."""
 
-    async def exists(self, email: str) -> bool: ...
+    async def claim(self, email: str, user_id: str) -> Invite | None:
+        """Mark the open invite to ``email`` accepted by ``user_id``; None if there is none."""
+        ...
+
+    async def exists(self, email: str) -> bool:
+        """Whether an open invite to ``email`` exists."""
+        ...
 
     async def add(self, *, email: str, invited_by: str) -> Invite: ...
 
     async def remove(self, invite_id: str) -> None: ...
 
-    async def accept(self, invite_id: str, user_id: str) -> None: ...
-
-    async def list_all(self) -> list[Invite]: ...
+    async def list_open(self) -> list[Invite]:
+        """Invites not yet accepted, revoked or expired, oldest first."""
+        ...
 
 
 class HazardFeed(Protocol):
@@ -106,7 +120,3 @@ class Router(Protocol):
     async def driving_route(self, origin: LngLat, dest: LngLat) -> RouteResult | None:
         """A driving route, or None when routing is unavailable (no key, outage)."""
         ...
-
-
-class Mailer(Protocol):
-    async def send(self, *, to: str, subject: str, html: str) -> None: ...
