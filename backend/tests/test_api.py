@@ -16,6 +16,7 @@ from sane_core.auth.service import create_session, create_user
 from sane_core.config import get_settings as sane_settings
 from sane_core.database import reset_engine
 from sane_core.demo import seed_demo
+from sane_core.plugins import loader as plugin_loader
 from sane_core.plugins.builtin.oauth_connect import magic_link as sane_magic_link
 from sane_core.security.ratelimit import reset_rate_limits
 from sqlalchemy import func, select
@@ -205,6 +206,72 @@ async def test_status_map_alerts_geocode_route(demo_app):
         r = await c.post("/api/v1/route-danger", json={"fromId": a, "toId": "nope"})
         assert r.status_code == 404
         assert (await c.post("/api/v1/route-danger", json={})).status_code == 422
+
+
+async def test_zones_and_map_layers_come_from_the_api(demo_app):
+    async with client(demo_app) as c:
+        assert (await c.get("/api/v1/zones")).status_code == 401
+        assert (await c.get("/api/v1/map-layers")).status_code == 401
+        await demo_login(c)
+
+        zones = (await c.get("/api/v1/zones")).json()
+        assert zones[0]["id"] == "spokane" and zones[0]["hazards"] == ["wildfire"]
+        assert len({z["id"] for z in zones}) == len(zones) > 1
+        assert set(zones[0]) == {"id", "label", "region", "lat", "lng", "zoom", "hazards"}
+
+        layers = (await c.get("/api/v1/map-layers")).json()
+        assert layers["tiles"]["url"] and layers["tiles"]["attribution"]
+        ids = [layer["id"] for layer in layers["layers"]]
+        assert ids == ["evac-zones", "fire-perimeters", "fire-locations"]
+        evac = layers["layers"][0]
+        assert evac["style"]["colorProperty"] == "__level"
+        assert set(evac["style"]["colorMap"]) == {"1", "2", "3"}
+
+
+async def test_demo_fire_runs_through_the_maps_plugin(configure, database_url):
+    # No hazard override: the container's own maps adapter serves the made-up fire.
+    await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    app = create_app(
+        make_settings(database_url, demo=True),
+        alerts=FakeAlerts(),
+        geocoder=FakeGeocoder(),
+        router=FakeRouter(),
+    )
+    async for s in app.state.container.db.session():
+        assert (await seed_demo(s)).created
+    try:
+        async with client(app) as c:
+            await demo_login(c)
+            md = (await c.get("/api/v1/map-data")).json()
+            assert md["errors"] == [] and "Not real" in md["notice"]
+            assert md["evacZones"]["features"][0]["properties"]["__level"] in (1, 2, 3)
+            status = (await c.get("/api/v1/landmarks/status")).json()
+            assert status["home"]["status"] == "l2"
+
+            spokane = [
+                lm for lm in (await c.get("/api/v1/landmarks")).json() if 47 < lm["lat"] < 48
+            ]
+            lms = {lm["name"]: lm["id"] for lm in spokane}
+            body = {"fromId": lms["Home"], "toId": lms["Family rally point"]}
+            rd = (await c.post("/api/v1/route-danger", json=body)).json()
+            # Leaving home means leaving its Level 2 zone; the route check says so.
+            assert rd["missingLayers"] == [] and rd["worst"] in ("l2", "l3")
+            assert rd["activeEvacZones"]
+
+            layers = (await c.get("/api/v1/map-layers")).json()["layers"]
+            assert all(layer["fetchedAt"] for layer in layers)
+    finally:
+        await app.state.container.close()
+
+
+async def test_the_maps_plugin_is_turned_on(demo_app):
+    # Pinned in [tool.sane.plugins], so the plugin host loads it and mounts its routes.
+    status = plugin_loader.get_status("maps")
+    assert status is not None and status.state.value == "loaded", status
+    async with client(demo_app) as c:
+        # Its own routes need a Sane sign-in (B3); Bugout serves the layers itself.
+        r = await c.get("/api/v1/plugins/maps/layers")
+    assert r.status_code == 401 and r.json()["error"] == "not_authenticated"
 
 
 async def test_admin_invites(demo_app):
