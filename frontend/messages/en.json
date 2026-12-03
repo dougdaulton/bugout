@@ -66,6 +66,23 @@
         "owner": "The owner is always admin.",
         "ownerWithEmail": "The owner ({email}) is always admin.",
         "allowedEmails": "You can also pre-approve accounts via the <code>ALLOWED_EMAILS</code> env var."
+      },
+      "keys": {
+        "title": "Service keys",
+        "notSet": "not set",
+        "notUsed": "not used yet",
+        "health": {
+          "ok": "ok",
+          "degraded": "degraded",
+          "failed": "failed"
+        },
+        "used": "used {date}",
+        "newKeyFor": "New key for {label}",
+        "replacePlaceholder": "Paste a new key to replace it",
+        "placeholder": "Paste the key",
+        "replace": "Replace",
+        "save": "Save",
+        "help": "Keys are stored encrypted (Sane Connections) and never shown again. Without the openrouteservice key, the route check draws a straight line."
       }
     },
     "frame": {

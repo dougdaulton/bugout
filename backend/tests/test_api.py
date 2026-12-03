@@ -6,6 +6,7 @@ answers who may use it (``/api/v1/membership``) and everything else.
 
 from __future__ import annotations
 
+import json
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -301,6 +302,85 @@ async def test_admin_invites(demo_app):
         assert (await admin.delete("/api/v1/admin/invites/not-one")).status_code == 204
 
 
+class FakeOrs:
+    """openrouteservice's directions endpoint, accepting one made-up key."""
+
+    KEY = "test-ors-key"
+
+    def __init__(self) -> None:
+        self.seen: list[str | None] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.seen.append(request.headers.get("Authorization"))
+        if request.headers.get("Authorization") != self.KEY:
+            return httpx.Response(403, json={})
+        a, b = json.loads(request.content)["coordinates"]
+        feature = {
+            "geometry": {"coordinates": [a, b]},
+            "properties": {"summary": {"distance": 1609.344, "duration": 60}},
+        }
+        return httpx.Response(200, json={"features": [feature]})
+
+
+async def test_admin_connections_and_routes_through_them(configure, database_url):
+    """The admin sets the openrouteservice key at /admin; the route check uses it."""
+    await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    ors = FakeOrs()
+    app = create_app(
+        make_settings(database_url, demo=True),
+        hazards=FakeHazards(),
+        alerts=FakeAlerts(),
+        geocoder=FakeGeocoder(),
+        http=httpx.AsyncClient(transport=httpx.MockTransport(ors)),
+    )
+    async for s in app.state.container.db.session():
+        await seed_demo(s)
+    try:
+        async with client(app) as admin, client(app) as member:
+            await demo_login(admin)
+            await sign_in_as(app, member, "demo2@example.com")
+            lms = (await admin.get("/api/v1/landmarks")).json()
+            hop = {"fromId": lms[0]["id"], "toId": lms[1]["id"]}
+
+            # No key yet: a straight line, and no call to the service.
+            assert (await admin.post("/api/v1/route-danger", json=hop)).json()["mode"] == (
+                "straight-line"
+            )
+            assert ors.seen == []
+            listed = (await admin.get("/api/v1/admin/connections")).json()["connections"]
+            assert [(c["name"], c["configured"]) for c in listed] == [("openrouteservice", False)]
+
+            # Members can't see or set keys.
+            assert (await member.get("/api/v1/admin/connections")).status_code == 403
+            r = await member.put(
+                "/api/v1/admin/connections/openrouteservice", json={"apiKey": FakeOrs.KEY}
+            )
+            assert r.status_code == 403
+
+            r = await admin.put(
+                "/api/v1/admin/connections/openrouteservice", json={"apiKey": " " + FakeOrs.KEY}
+            )
+            assert r.status_code == 200 and r.json()["configured"] is True
+            assert FakeOrs.KEY not in r.text
+            assert (
+                await admin.put("/api/v1/admin/connections/nope", json={"apiKey": "x"})
+            ).status_code == 404
+            assert (
+                await admin.put("/api/v1/admin/connections/openrouteservice", json={"apiKey": " "})
+            ).status_code == 422
+
+            rd = (await admin.post("/api/v1/route-danger", json=hop)).json()
+            assert rd["mode"] == "driving" and ors.seen == [FakeOrs.KEY]
+
+            r = await admin.get("/api/v1/admin/connections")
+            (ors_row,) = r.json()["connections"]
+            assert ors_row["configured"] and ors_row["health"] == "ok"
+            assert ors_row["type"] == "custom-api-key" and ors_row["lastUsedAt"]
+            assert FakeOrs.KEY not in r.text
+    finally:
+        await app.state.container.close()
+
+
 async def test_logout_revokes_session(demo_app):
     async with client(demo_app) as c:
         await demo_login(c)
@@ -445,6 +525,7 @@ def test_sane_settings_from_bugout_names():
     assert out["APP_BASE_URL"] == out["ALLOWED_ORIGINS"] == "https://bugout.example"
     assert out["SIGNUP_MODE"] == "allowlist"
     assert out["SIGNUP_ALLOWED_EMAILS"] == "owner@example.com,a@example.com"
+    assert out["APP_ID"] == "bugout"  # owner of the app's Connections (app:bugout)
 
     demo = sane_env.sane_settings({**env, "DEMO": "1"})
     assert demo["AUTH_GOOGLE_ENABLED"] == demo["AUTH_MAGIC_LINK_ENABLED"] == "false"

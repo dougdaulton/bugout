@@ -70,6 +70,23 @@
         "owner": "La persona propietaria siempre es administradora.",
         "ownerWithEmail": "La persona propietaria ({email}) siempre es administradora.",
         "allowedEmails": "También puedes aprobar cuentas con la variable de entorno <code>ALLOWED_EMAILS</code>."
+      },
+      "keys": {
+        "title": "Claves de servicio",
+        "notSet": "sin configurar",
+        "notUsed": "aún sin usar",
+        "health": {
+          "ok": "correcta",
+          "degraded": "degradada",
+          "failed": "fallida"
+        },
+        "used": "usada {date}",
+        "newKeyFor": "Nueva clave para {label}",
+        "replacePlaceholder": "Pega una clave nueva para reemplazarla",
+        "placeholder": "Pega la clave",
+        "replace": "Reemplazar",
+        "save": "Guardar",
+        "help": "Las claves se guardan cifradas (Sane Connections) y no se vuelven a mostrar. Sin la clave de openrouteservice, la comprobación de ruta traza una línea recta."
       }
     },
     "frame": {
