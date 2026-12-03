@@ -12,11 +12,22 @@ name: Publish images
 on:
   push:
     branches: [main]
+  # A pull request that changes what goes into the images runs the release
+  # gate (Trivy included) but never publishes.
+  pull_request:
+    paths:
+      - deploy/Dockerfile.*
+      - backend/pyproject.toml
+      - backend/uv.lock
+      - frontend/package.json
+      - frontend/pnpm-lock.yaml
+      - trivy-secret.yaml
+      - .github/workflows/publish.yml
+      - .github/workflows/sane-sec-release.yml
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   security:
@@ -40,7 +51,11 @@ jobs:
 
   publish:
     needs: security
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
       # Read access to the private tortu-ai/sane, for sane-core. When
