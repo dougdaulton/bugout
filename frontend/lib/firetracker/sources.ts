@@ -10,6 +10,9 @@ export const MAP_DEFAULT = { lat: 47.7, lng: -117.3, zoom: 11 };
 // an outage is not an all-clear.
 export type ZoneStatus = "l1" | "l2" | "l3" | "none" | "unknown";
 
+// The map's zone fills come from the evac layer's style (GET /api/v1/map-layers,
+// set in backend/app/domain/catalog.py); these colours are for the status chips
+// and banner, and match it.
 // `color` = fill. `textOn` = legible text color ON that fill. `ink` = a
 // darkened version legible as text ON WHITE (yellow-on-white is illegible).
 export const STATUS_INFO: Record<

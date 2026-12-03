@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from .catalog import Zone
 from .models import (
     AlertSummary,
     FeatureCollection,
@@ -35,8 +36,9 @@ def _iso(dt: datetime | None) -> str | None:
     return dt.isoformat()
 
 
-def me_view(p: Principal) -> dict[str, Any]:
-    return {"id": p.id, "email": p.email, "name": p.name, "image": p.image, "role": p.role}
+def membership_view(p: Principal, group_id: str) -> dict[str, Any]:
+    """The signed-in member's place in Bugout's group (who they are is Sane's /auth/me)."""
+    return {"userId": p.id, "groupId": group_id, "role": p.role}
 
 
 def landmark_view(lm: Landmark) -> dict[str, Any]:
@@ -105,6 +107,22 @@ def alerts_view(
     if error:
         body["error"] = error
     return body
+
+
+def zones_view(zones: tuple[Zone, ...]) -> list[dict[str, Any]]:
+    """The zones of concern, for the screens' zone pickers (hazards most relevant first)."""
+    return [
+        {
+            "id": z.id,
+            "label": z.label,
+            "region": z.region,
+            "lat": z.lat,
+            "lng": z.lng,
+            "zoom": z.zoom,
+            "hazards": list(z.hazards),
+        }
+        for z in zones
+    ]
 
 
 def geo_view(c: GeoCandidate) -> dict[str, Any]:

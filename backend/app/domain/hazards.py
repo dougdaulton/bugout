@@ -11,12 +11,13 @@ from typing import Any
 
 from .catalog import ALERT_SEVERITY_RANK
 from .errors import UpstreamError
-from .geo import haversine_miles, path_danger
+from .geo import classify_route, crossed_features, haversine_miles
 from .landmarks import LandmarkService
 from .models import (
     AlertSummary,
     FeatureCollection,
     GeoCandidate,
+    LngLat,
     MapData,
     PathDanger,
     Principal,
@@ -24,7 +25,7 @@ from .models import (
     Scope,
     empty_fc,
 )
-from .ports import AlertFeed, Geocoder, HazardFeed, Router
+from .ports import AlertFeed, Geocoder, HazardFeed, RouteCheck, Router
 
 
 async def _or_empty(
@@ -67,13 +68,39 @@ def straight_line(origin: tuple[float, float], dest: tuple[float, float]) -> Rou
     )
 
 
+class FeedRouteCheck:
+    """``RouteCheck`` on any ``HazardFeed``, with the domain's own geometry.
+
+    The live app checks routes on the maps plugin's indexed layers instead
+    (``adapters/sane/maps.py``); this one serves test doubles and any feed
+    without an index.
+    """
+
+    def __init__(self, hazards: HazardFeed) -> None:
+        self.hazards = hazards
+
+    async def crosses_fire(self, coords: list[LngLat]) -> bool:
+        return bool(crossed_features(coords, await self.hazards.fire_perimeters()))
+
+    async def evac_zones_crossed(self, coords: list[LngLat]) -> list[dict[str, Any]]:
+        return crossed_features(coords, await self.hazards.evac_zones())
+
+
+async def _or_missing(name: str, check: Awaitable[Any], missing: list[str], empty: Any) -> Any:
+    try:
+        return await check
+    except Exception:  # noqa: BLE001 - a layer we can't read is reported, not raised
+        missing.append(name)
+        return empty
+
+
 class RouteDangerService:
     """Is the drive between two landmarks safe? Falls back to a straight line."""
 
-    def __init__(self, landmarks: LandmarkService, router: Router, hazards: HazardFeed) -> None:
+    def __init__(self, landmarks: LandmarkService, router: Router, check: RouteCheck) -> None:
         self.landmarks = landmarks
         self.router = router
-        self.hazards = hazards
+        self.route_check = check
 
     async def check(
         self, scope: Scope, principal: Principal, from_id: str, to_id: str
@@ -85,18 +112,25 @@ class RouteDangerService:
         except Exception:  # noqa: BLE001 - network/key failure still yields a usable line
             route = None
         route = route or straight_line(origin, dest)
-        failed: list[str] = []
-        perims, evac = await asyncio.gather(
-            _or_empty("firePerimeters", self.hazards.fire_perimeters, failed),
-            _or_empty("evacZones", self.hazards.evac_zones, failed),
+        if len(route.coords) < 2:
+            return route, classify_route(False, [])
+        missing: list[str] = []
+        crosses, evac = await asyncio.gather(
+            _or_missing(
+                "firePerimeters", self.route_check.crosses_fire(route.coords), missing, False
+            ),
+            _or_missing(
+                "evacZones", self.route_check.evac_zones_crossed(route.coords), missing, []
+            ),
         )
-        danger = path_danger(route.coords, perims, evac)
-        if not failed:
+        danger = classify_route(crosses, evac)
+        if not missing:
             return route, danger
         # A layer is missing, so "clear" can't be claimed. A danger we did find stands.
-        missing = tuple(msg.split(":", 1)[0] for msg in failed)
+        order = ("firePerimeters", "evacZones")
+        missing_layers = tuple(name for name in order if name in missing)
         worst = danger.worst if danger.worst in ("l2", "l3") else "unknown"
-        return route, replace(danger, worst=worst, missing_layers=missing)
+        return route, replace(danger, worst=worst, missing_layers=missing_layers)
 
 
 def summarize_alerts(features: list[dict[str, Any]]) -> list[AlertSummary]:
