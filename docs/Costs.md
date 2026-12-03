@@ -15,9 +15,9 @@ shows the short script.
 
 ## Not in the declaration yet
 
-- **Blank amounts.** Hosting (Bugout's share of the DigitalOcean droplet), the
-  bugout.report domain, Resend and openrouteservice have no figure yet. The
-  plugin needs an amount, so each is declared at 0 with a note starting
-  "Amount not filled in yet". Until they are filled in from the invoices, the
-  monthly total understates what Bugout costs.
+- **Placeholder amounts.** Hosting, the bugout.report domain, Resend and
+  openrouteservice hold comparable estimates from list prices (Dec 2026), each
+  with a note starting "Placeholder" that says what it assumes. Hosting
+  assumes a $24/month droplet shared by 8 apps; Resend and openrouteservice
+  assume their free plans. Replace them with the invoices.
 - **Revenue:** none. The plugin has no place for revenue.
