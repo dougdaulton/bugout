@@ -75,8 +75,21 @@ Every pull request runs [CI](.github/workflows/ci.yml):
   (Playwright) against demo mode: sign-in, the Level 2 banner, the
   outage-reads-as-unknown banner, adding and deleting a place, and the sign-in
   link page.
-- **Images:** both Docker images build. A weekly job runs `pip-audit` and
-  `pnpm audit`.
+- **Images:** both Docker images build.
+- **Sane's shared gates** (copies of tortu-ai/sane's reusable workflows,
+  `.github/workflows/sane-*.yml`):
+  - **Security:** gitleaks over the pull request's commits (`.gitleaks.toml`),
+    Semgrep with the community rules plus Sane's XSS rules (`.semgrep/`),
+    `pip-audit` and `pnpm audit` (high or critical). Also weekly, when
+    gitleaks scans the whole history.
+  - **Licences:** no GPL or AGPL dependency, Python or Node.
+  - **Tenant isolation:** the tests marked `isolation` (`pytest -m isolation`):
+    one group's landmarks never reach another group.
+  - **Accessibility:** axe-core at WCAG 2.1 AA on the login, map, preparedness
+    and admin screens, light and dark, in demo mode (`pnpm test:a11y`).
+- **Publishing** (`publish.yml`, on main): Security again plus a Trivy scan of
+  both images, failing on HIGH or CRITICAL vulnerabilities that have a fix,
+  before the images are pushed.
 
 ### Geospatial eval
 
