@@ -74,8 +74,7 @@ ID>` (from `op vault list`), and leave every key empty. Each is fetched from
 | `OWNER_EMAIL` | `bugout-prod-owner-email` (credential) |
 | `POSTGRES_PASSWORD` | `bugout-prod-postgres` (password) |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | `bugout-prod-google-oauth` (username / credential) |
-| `OPENROUTESERVICE_API_KEY` | `bugout-prod-openrouteservice-api-key` (credential) |
-| optional: `RESEND_API_KEY`, `ALLOWED_EMAILS`, `CONTACT_EMAIL` | `bugout-prod-resend-api-key` and so on; skipped if the item doesn't exist |
+| optional: `OPENROUTESERVICE_API_KEY`, `RESEND_API_KEY`, `ALLOWED_EMAILS`, `CONTACT_EMAIL` | `bugout-prod-openrouteservice-api-key`, `bugout-prod-resend-api-key` and so on; skipped if the item doesn't exist |
 
 - `POSTGRES_PASSWORD` **must be the old database's password** (from the old
   stack's `.env`): the copied volume keeps it.
@@ -83,6 +82,11 @@ ID>` (from `op vault list`), and leave every key empty. Each is fetched from
   (`/api/auth/callback/google`), so nothing changes in Google's console as long
   as the site address is the same.
 - `AUTH_SECRET` is no longer used (sessions are sane-core's); its item can go.
+- `OPENROUTESERVICE_API_KEY` only seeds the app's `openrouteservice`
+  Connection on the first start after this release; from then on the key is
+  the Connection in the database (encrypted with `CONNECTIONS_MASTER_KEY`),
+  and rotating it means replacing it at `/admin` (Service keys), not editing
+  the 1Password item. Keep the item as the seed for a fresh database.
 - Rivendell needs the `op` CLI and a read-only service account token in
   `OP_SERVICE_ACCOUNT_TOKEN` (root-owned, mode 600, outside the repo).
 

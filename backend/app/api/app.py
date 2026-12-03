@@ -25,6 +25,7 @@ from sane_core.security.ratelimit import rate_limit
 from sqlalchemy import text
 
 from .. import __version__
+from ..adapters.sql.connections import seed_from_env
 from ..config import Settings, get_settings
 from ..domain import views
 from .container import Container
@@ -62,6 +63,11 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
         # into the app's on include). The API never seeds or resets demo data:
         # the deploy step seeds it (app.cli demo seed) and Sane's job worker
         # resets it on DEMO_RESET_CRON (docs/DEMO.md).
+        # Service keys are Sane Connections; a key still only in the
+        # environment becomes one on first start (see adapters/sql/connections.py).
+        await seed_from_env(
+            container.db, {"OPENROUTESERVICE_API_KEY": settings.openrouteservice_api_key}
+        )
         yield
         await container.close()
 
