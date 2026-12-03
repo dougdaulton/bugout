@@ -1,0 +1,210 @@
+# Deploying Bugout to Rivendell
+
+Bugout deploys by hand until anyone besides Doug uses it (Sane App Dev
+Standard, section 8). These are the same steps the shared deploy workflow will
+run later: pull, migrate, up, health check.
+
+Merging to `main` makes CI publish both images to GHCR, tagged with the merge
+commit's SHA. The droplet pulls them; it doesn't build.
+
+- **First time from this layout?** Do [the cutover](#first-deploy-from-this-layout-the-cutover)
+  once. It moves production off the old Next.js stack and onto the Python
+  backend, and rebuilds the demo.
+- **Every deploy after that:** [Each deploy](#each-deploy).
+
+All commands run on Rivendell. Rivendell still runs Traefik, so every command
+below includes `compose.traefik.yml` (production) or `compose.demo-traefik.yml`
+(demo). When it moves to the shared Caddy, drop those files and use
+`compose.demo-edge.yml` for the demo.
+
+## First deploy from this layout: the cutover
+
+### 1. Before you pull: note what's running
+
+The old stack's compose files disappear from `main` when this merges, so look
+at it first.
+
+```bash
+docker ps --format '{{.Names}}\t{{.Label "com.docker.compose.project"}}\t{{.Status}}'
+```
+
+In June the production stack was project `ft` (`ft-web-1`, `ft-db-1`,
+`ft-backup-1`) and the demo was project `bugout-demo` (`bugout-demo-web-1`,
+`bugout-demo-db-1`). Use whatever names you see; the steps below say
+`ft-db-1` and so on.
+
+Note the old database's role, database name and volume:
+
+```bash
+docker exec ft-db-1 printenv POSTGRES_USER POSTGRES_DB
+docker inspect ft-db-1 --format '{{range .Mounts}}{{.Name}}{{end}}'
+```
+
+The old default was `firetracker` for both, unless its `.env` changed them. Also
+note the old `SITE_ADDRESS` from that stack's `.env`, if it isn't `bugout.report`.
+
+### 2. Back up the database
+
+```bash
+docker exec ft-db-1 sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+  | gzip > ~/bugout-pre-cutover-$(date +%F).sql.gz
+ls -l ~/bugout-pre-cutover-*.sql.gz   # should be more than a few hundred bytes
+```
+
+### 3. Pull the code
+
+```bash
+cd <the bugout checkout>
+git checkout main && git pull
+```
+
+### 4. Secrets: `.env` at the checkout's root
+
+```bash
+cp .env.example .env && chmod 600 .env
+```
+
+In `.env` set `SECRETS_PROVIDER=1password`, `APP_ENV=prod` and `OP_VAULT=<vault
+ID>` (from `op vault list`), and leave every key empty. Each is fetched from
+1Password when a command starts, from these items:
+
+| Key | 1Password item (field) |
+|---|---|
+| `AUTH_SECRET` | `bugout-prod-auth-secret` (credential) |
+| `OWNER_EMAIL` | `bugout-prod-owner-email` (credential) |
+| `POSTGRES_PASSWORD` | `bugout-prod-postgres` (password) |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | `bugout-prod-google-oauth` (username / credential) |
+| `OPENROUTESERVICE_API_KEY` | `bugout-prod-openrouteservice-api-key` (credential) |
+| optional: `RESEND_API_KEY`, `ALLOWED_EMAILS`, `CONTACT_EMAIL` | `bugout-prod-resend-api-key` and so on; skipped if the item doesn't exist |
+
+- `POSTGRES_PASSWORD` **must be the old database's password** (from the old
+  stack's `.env`): the copied volume keeps it.
+- The Google OAuth client is the existing one. The callback path is unchanged
+  (`/api/auth/callback/google`), so nothing changes in Google's console as long
+  as the site address is the same.
+- Rivendell needs the `op` CLI and a read-only service account token in
+  `OP_SERVICE_ACCOUNT_TOKEN` (root-owned, mode 600, outside the repo).
+
+Without 1Password, keep `SECRETS_PROVIDER=env` and write the values into `.env`
+instead.
+
+### 5. Settings that aren't secret: `deploy/.env`
+
+Compose reads this file on its own; it's git-ignored. Use the values from step 1:
+
+```bash
+cat > deploy/.env <<'EOF'
+SITE_ADDRESS=bugout.report
+PGDATA_VOLUME=bugout_pgdata
+POSTGRES_USER=firetracker
+POSTGRES_DB=firetracker
+EOF
+```
+
+`PGDATA_VOLUME` names the volume production's Postgres uses. Step 7 copies the
+old data into `bugout_pgdata` and leaves the old volume untouched, so you can
+roll back. (Pointing `PGDATA_VOLUME` at the old volume itself also works, but
+then there's no untouched copy.)
+
+### 6. GHCR access and the images
+
+If the GHCR packages are private, log in once with a token that can read
+packages: `docker login ghcr.io -u dougdaulton`.
+
+```bash
+cd deploy
+export IMAGE_TAG=<merge commit SHA>
+prod() { ../scripts/with-secrets.sh docker compose -f compose.yml -f compose.prod.yml -f compose.traefik.yml "$@"; }
+prod pull
+```
+
+### 7. Switch production over
+
+Downtime starts here and lasts a minute or two.
+
+```bash
+docker stop ft-web-1 ft-backup-1 ft-db-1     # the old db must be stopped before its data is copied
+docker volume create bugout_pgdata
+docker run --rm -v <old volume from step 1>:/from:ro -v bugout_pgdata:/to alpine \
+  sh -c 'cp -a /from/. /to/'
+prod up -d
+prod logs migrate                            # should show the upgrades up to 0003
+prod ps                                      # db, backend, frontend, backup up; backend healthy
+```
+
+`up -d` runs the one-shot `migrate` service before the backend starts. Its first
+run adopts the old app's tables (0001), moves them to Sane's shape (0002) and
+widens the id columns (0003). Leave the old containers stopped, not removed,
+until you're happy (see Rollback).
+
+### 8. Switch the demo over
+
+The demo uses the same images, its own project (`bugout-demo`) and a fresh
+database that seeds itself with fictional data. It needs its own `AUTH_SECRET`,
+not production's, so it doesn't go through the secrets wrapper.
+
+```bash
+demo() { docker compose -f compose.yml -f compose.demo.yml -f compose.demo-traefik.yml "$@"; }
+export BACKEND_IMAGE=ghcr.io/dougdaulton/bugout-backend:$IMAGE_TAG
+export FRONTEND_IMAGE=ghcr.io/dougdaulton/bugout-frontend:$IMAGE_TAG
+export AUTH_SECRET="$(op read "op://<vault ID>/bugout-demo-auth-secret/credential")"
+demo pull
+demo up -d --remove-orphans                  # replaces bugout-demo-web-1 and its old db container
+unset AUTH_SECRET
+```
+
+Make the `bugout-demo-auth-secret` item once (any long random string). The old
+demo volume (`bugout-demo_pgdata-demo`) is no longer used; delete it when you
+like.
+
+### 9. Check it
+
+```bash
+curl -fsS https://bugout.report/api/v1/health        # {"status":"ok","version":...}
+curl -fsS https://demo.bugout.report/api/v1/health
+```
+
+Then in a browser:
+
+- **The demo loads:** <https://demo.bugout.report> shows the sign-in page.
+  **Enter as Admin** shows the map with the made-up "Demo Ridge Fire", labelled
+  DEMO, and the home banner at Level 2.
+- **Sign-in works:** at <https://bugout.report>, sign in with Google as the
+  owner. Your places are there, carried over. Everyone signs in once again,
+  because the session cookie changed.
+- **Backups run:** `ls deploy/backups` shows a `bugout-*.sql.gz` within a minute.
+
+When all of that is fine, remove the old containers:
+`docker rm ft-web-1 ft-backup-1 ft-db-1`. Keep the old volume and the step 2
+dump for a while.
+
+### Rollback (cutover)
+
+```bash
+prod down                                    # no -v: keeps bugout_pgdata
+docker start ft-db-1 ft-web-1 ft-backup-1
+```
+
+The old volume was never touched, so the old app comes back as it was. Changes
+made on the new app after the cutover aren't in it.
+
+## Each deploy
+
+From `deploy/`, after the change merges and CI has published images
+for its SHA:
+
+```bash
+export IMAGE_TAG=<merge commit SHA>
+prod() { ../scripts/with-secrets.sh docker compose -f compose.yml -f compose.prod.yml -f compose.traefik.yml "$@"; }
+prod pull && prod up -d
+curl -fsS https://bugout.report/api/v1/health
+```
+
+Then the demo, as in step 8 (`demo pull && demo up -d`), and the checks in
+step 9.
+
+**Rollback:** run the same commands with the previous SHA. Migrations only go
+forward, so if the bad release added one, restore from `deploy/backups/`
+instead.
+
+The demo's local, no-secrets mode is in [`docs/DEMO.md`](../docs/DEMO.md).

@@ -1,0 +1,169 @@
+# Bugout
+
+Personal wildfire + evacuation-zone map for the Spokane area. Sign in, drop your
+own landmarks (home, rally points, people), and see at a glance which evacuation
+zone each one is in, color-graded by level, plus a driving-route "is the way out
+safe?" check.
+
+> **Planning aid only, not an official alert tool.** For life-safety, rely on
+> **Alert Spokane / CodeRed** and **Watch Duty**. Spokane's own evacuation map
+> carries the same warning.
+
+## See it running
+
+**Live demo: <https://demo.bugout.report>.** Press **Enter as Admin** (or sign
+in as `demo` / `demo`; `user` / `demo` for a member). It's seeded with fictional
+people and places and a made-up "Demo Ridge Fire", so nothing in it is real.
+
+Or run the same demo yourself in one command (Docker, no accounts or keys):
+
+```bash
+docker compose -f deploy/compose.yml -f deploy/compose.demo.yml up --build
+# open http://localhost:3000 and press "Enter as Admin"
+```
+
+---
+
+## How it's built
+
+All of the logic is Python. The screens are a thin Next.js app.
+
+- **Backend** ([`backend/`](backend)): FastAPI, SQLAlchemy 2
+  (async), Alembic, Shapely, Python 3.12 with uv. A pure `domain/` (no web, SQL or
+  HTTP imports) sits behind ports; `adapters/` implement them; `api/` serves
+  `/api/v1`. Zone grading, landmarks, the route check, alerts, address lookup,
+  sign-in and the invite list all live here.
+- **Screens** ([`frontend/`](frontend)): Next.js 15, React 19,
+  Tailwind 4, Leaflet. They render and call the API; Next proxies `/api/*` to it.
+- **Sane-ready.** The backend follows Sane's conventions (tenant/persona scoping
+  with one scoped read, the error envelope, hashed server-side sessions) so it can
+  move onto sane-core as a plugin. See [`docs/SANE.md`](docs/SANE.md).
+- **Layout** follows the Sane App Dev Standard: one tree at the repo root, in
+  the shape `sane init` writes (`backend/`, `frontend/`, `deploy/`, `scripts/`
+  and a committed secrets template, `.env.example`). Bugout is a prototype
+  because of the adapters it runs; moving onto sane-core is one pull request.
+
+### What it does
+
+- **Sign-in** with Google or an emailed link, invite-gated: the owner is admin,
+  others get in only if invited. Each person sees their own landmarks, plus any
+  the admin shares.
+- **Landmarks** (`home`, `rally`, `person`, `place`), each graded by the zone it
+  sits in: **green** Level 1 Ready, **yellow** Level 2 Set, **red** Level 3 Go,
+  **slate** no active order. If the evacuation data can't be loaded, places show
+  **amber "status unknown"**, never "no order": an outage isn't an all-clear.
+- **Overlays:** active fire (NIFC WFIGS perimeters and incident points) and the
+  official SREC evacuation zones (vector polygons, the data behind Spokane
+  County's lookup map), with the age of the data shown and flagged when stale.
+- **Safe-route check** between two landmarks along the driving route
+  (OpenRouteService), flagging fire perimeters and Level 2/3 zones. If a hazard
+  layer is down, the result says the check is incomplete instead of "clear".
+
+The SREC service usually publishes zone polygons only while an order is active,
+so an empty evacuation overlay with fire showing is expected, not a bug.
+
+---
+
+## Is it right? How it's checked
+
+Every pull request runs [CI](.github/workflows/ci.yml):
+
+- **Backend:** ruff (lint and format), pytest on SQLite and Postgres, and
+  `alembic upgrade head` + `alembic check` on an empty Postgres, so a model change
+  without a migration fails.
+- **Screens:** type-check, ESLint, a production build, and browser smoke tests
+  (Playwright) against demo mode: sign-in, the Level 2 banner, the
+  outage-reads-as-unknown banner, adding and deleting a place, and the sign-in
+  link page.
+- **Images:** both Docker images build. A weekly job runs `pip-audit` and
+  `pnpm audit`.
+
+### Geospatial eval
+
+The grading core is scored against a labeled set of fictional cases in
+[`backend/eval/cases.json`](backend/eval/cases.json): edges,
+corners, overlapping zones, zones with holes, two-part zones, "All Clear" and
+pre-plan codes, free-text level labels, and routes that cross, skirt or avoid
+hazards. `uv run python eval/run.py` prints the table; CI fails below 100%.
+
+<!-- eval:start -->
+| Check | Cases | Passed |
+|---|---:|---:|
+| Zone for a place | 16 | 16 |
+| Reading a zone's level | 18 | 18 |
+| Is the way out safe? | 7 | 7 |
+| **All** | **41** | **41** |
+<!-- eval:end -->
+
+---
+
+## Develop
+
+Needs Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 24 with corepack
+(pnpm), and Docker for the dev database.
+
+```bash
+scripts/dev.sh     # Postgres in Docker, API on :8000, screens on :3000
+scripts/test.sh    # what CI runs; add --postgres and --e2e for more
+```
+
+Without a `.env`, `dev.sh` starts in demo mode. Copy
+`.env.example` to `.env` to use real secrets (next section).
+
+### Secrets
+
+[`.env.example`](.env.example) lists every key, empty. Copy
+it to `.env` (git-ignored) and set its `SECRETS_PROVIDER` switch:
+
+- `env`: write the values into `.env`.
+- `1password`: leave them empty; each one is fetched from 1Password when the app
+  starts (item `bugout-<APP_ENV>-<name>`, field `credential`, unless the template
+  line names another). Set `OP_VAULT` to the vault's ID. Bugout's own deployments
+  use this.
+
+`scripts/with-secrets.sh <command>` runs any command that way; `dev.sh` and the
+deploy steps use it. Providers live in `scripts/secrets/providers/`, one module
+each, so another password manager is one more file. CI fails if the repo commits
+any `.env*` file but the template, or if the template holds a value.
+
+| Variable | What it's for |
+|---|---|
+| `AUTH_SECRET` | Signs the OAuth state cookie. Required whenever the site is https. |
+| `OWNER_EMAIL` | The admin account: the Google account you sign in with. |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google OAuth client. Redirect URI `https://<site>/api/auth/callback/google`. |
+| `POSTGRES_PASSWORD` | The production database password. |
+| `OPENROUTESERVICE_API_KEY` | Real driving routes. Without it, the route check uses a straight line. |
+| `RESEND_API_KEY` | Optional: email sign-in links. |
+| `ALLOWED_EMAILS` | Optional: extra accounts allowed in without an invite. |
+
+Admins manage the invite list at `/admin`.
+
+### Deploy
+
+Merging to `main` builds both images and pushes them to GHCR, tagged with the
+commit SHA. Deploying is manual for now; the steps, and the one-time volume
+check before the first deploy from the new layout, are in
+[`deploy/README.md`](deploy/README.md). The demo site's steps are in [`docs/DEMO.md`](docs/DEMO.md).
+
+---
+
+## Project map
+
+```
+backend/                  Python API: all the logic
+  app/domain/             pure domain logic + ports
+  app/adapters/           SQL, ArcGIS, NWS, Nominatim, ORS, Resend
+  app/api/                FastAPI /api/v1
+  alembic/                migrations
+  tests/, eval/           tests, scored eval
+frontend/                 Next.js screens and tests
+deploy/                   compose files, Dockerfiles
+scripts/                  dev, test, with-secrets
+.env.example              secrets template
+docs/                     SANE.md, DEMO.md, costs
+legacy/                   earlier no-login versions
+charter/, .specify/       governance
+```
+
+Costs: [`docs/Costs.md`](docs/Costs.md). Built with AI coding agents; see [`docs/Built_With_AI.md`](docs/Built_With_AI.md).
+Licensed under [Apache-2.0](LICENSE).
