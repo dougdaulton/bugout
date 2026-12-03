@@ -1,4 +1,12 @@
-"""Application factory."""
+"""Application factory: Bugout on the sane-core substrate.
+
+``create_sane_app`` builds the app (logging, request ids, security headers,
+CSRF origin check, locale, rate limits, the error envelope, Sane's own
+routes); Bugout adds its routers through ``extra_routers``. They mount first,
+so where a path is in both (``/api/v1/health``, Bugout's sign-in routes) Bugout's
+route answers. Bugout keeps its own database adapter, sign-in and users until
+they move onto Sane's.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +17,7 @@ from contextlib import asynccontextmanager
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, FastAPI
 from fastapi.responses import JSONResponse
+from sane_core.main import create_sane_app
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -42,7 +51,9 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
     container = Container.build(settings, **overrides)
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        # Runs inside sane-core's lifespan (FastAPI merges a router's lifespan
+        # into the app's on include).
         if settings.demo:
             async for s in container.db.session():
                 if await seed_demo(
@@ -52,27 +63,7 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
         yield
         await container.close()
 
-    app = FastAPI(
-        title="Bugout API",
-        version=__version__,
-        lifespan=lifespan,
-        docs_url="/api/v1/docs",
-        openapi_url="/api/v1/openapi.json",
-    )
-    app.state.container = container
-    app.state.oauth = _oauth(settings)
-    # Holds only the OAuth state + post-login path between redirect and callback.
-    app.add_middleware(
-        SessionMiddleware,
-        secret_key=settings.auth_secret,
-        session_cookie="bugout_oauth",
-        max_age=600,
-        https_only=settings.cookie_secure,
-        same_site="lax",
-    )
-    install_error_handlers(app)
-
-    v1 = APIRouter(prefix="/api/v1")
+    v1 = APIRouter(prefix="/api/v1", lifespan=lifespan)
 
     @v1.get("/health", tags=["meta"])
     async def health() -> JSONResponse:
@@ -91,12 +82,33 @@ def create_app(settings: Settings | None = None, **overrides: object) -> FastAPI
     v1.include_router(auth.router)
     v1.include_router(data.router)
     v1.include_router(admin.router)
-    app.include_router(v1)
     # The Google client was registered with Auth.js's callback path; keep it working.
-    app.add_api_route(
+    callback = APIRouter()
+    callback.add_api_route(
         settings.google_redirect_path,
         auth.google_callback,
         methods=["GET"],
         include_in_schema=False,
     )
+
+    app = create_sane_app(
+        title="Bugout API",
+        description="Bugout: wildfire and evacuation-zone planning, on sane-core.",
+        extra_routers=[v1, callback],
+        enable_tenancy=False,
+    )
+    app.version = __version__
+    app.state.container = container
+    app.state.oauth = _oauth(settings)
+    # Holds only the OAuth state + post-login path between redirect and callback.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.auth_secret,
+        session_cookie="bugout_oauth",
+        max_age=600,
+        https_only=settings.cookie_secure,
+        same_site="lax",
+    )
+    # After sane-core's handlers, so Bugout's envelope wins for its own errors.
+    install_error_handlers(app)
     return app

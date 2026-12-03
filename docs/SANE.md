@@ -1,5 +1,34 @@
 # sane-core awareness
 
+## Bugout runs on sane-core
+
+The API is built by `sane_core.main.create_sane_app` (`backend/app/api/app.py`),
+pinned to sane-core 1.1.0a1 (`backend/pyproject.toml`: the dependency, the git
+tag in `[tool.uv.sources]` and `[tool.sane].sane_core_version`; bump all three
+together). Bugout's own routers mount first through `extra_routers`, so its
+`/api/v1/health` and sign-in routes answer where Sane has the same path. Its
+own database adapter, users and sign-in stay until the next steps move them
+onto Sane's (schema, then sign-in). Sane runs only on Postgres, in dev and the
+browser smoke tests too.
+
+### Installing sane-core while tortu-ai/sane is private
+
+uv installs sane-core from the Sane repo at its release tag. The repo is
+private, so:
+
+- **CI** uses a read-only deploy key on tortu-ai/sane ("bugout CI
+  (read-only)"), stored here as the Actions secret `SANE_DEPLOY_KEY`, through
+  `.github/actions/sane-access`. Pull requests without repo secrets (forks,
+  Dependabot) can't install it.
+- **Image builds** fetch it over SSH: `docker build --ssh default` (compose
+  passes your ssh-agent), with a key that can read tortu-ai/sane.
+- **Local dev** needs git access to tortu-ai/sane, as for any private repo.
+
+When tortu-ai/sane goes public, delete the deploy key on sane, the
+SANE_DEPLOY_KEY secret on bugout, and this step: the `sane-access` action and
+its uses in `ci.yml`, and the SSH mount in `deploy/Dockerfile.backend`. The
+`[tool.uv.sources]` line keeps working as is.
+
 All of Bugout's logic is in a Python backend (`backend/`) built the way a Sane
 plugin is built, so moving onto sane-core means swapping adapters, not
 rewriting logic. The Next.js screens only call the API.
@@ -37,8 +66,8 @@ rewriting logic. The Next.js screens only call the API.
 - **API:** everything under `/api/v1`, health at `/api/v1/health`.
 - **Plugin manifest:** `domain/catalog.py::MANIFEST` mirrors `PluginManifest`.
 
-The conventions are copied, not imported, because Sane is private; see
-`backend/NOTICE`.
+The conventions were copied before sane-core was a dependency; see
+`backend/NOTICE`. They move onto Sane's own code in the next steps.
 
 ## Where this differs from Sane today
 
