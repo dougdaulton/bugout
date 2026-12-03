@@ -1,4 +1,10 @@
-"""Request dependencies: DB session, the signed-in principal, the tenant scope, services."""
+"""Request dependencies: DB session, the signed-in member, the tenant scope, services.
+
+Who is signed in is Sane's answer (``sane_core.auth.deps.get_current_user``,
+from Sane's session cookie). Whether they may use Bugout, and as what, is
+their membership in Bugout's group (``AccessService.join``); the tenant scope
+is that group.
+"""
 
 from __future__ import annotations
 
@@ -7,19 +13,16 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, Request
+from sane_core.auth.deps import get_current_user
+from sane_core.auth.models import User
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..adapters.sql.auth_store import MagicLinkStore, SessionStore
-from ..adapters.sql.repositories import (
-    SqlInviteRepository,
-    SqlLandmarkRepository,
-    SqlMemberRepository,
-)
+from ..adapters.sql.members import SqlInviteRepository, SqlMemberRepository
+from ..adapters.sql.repositories import SqlLandmarkRepository
 from ..domain.access import AccessService, InviteService
-from ..domain.errors import NotAuthenticated
 from ..domain.hazards import AlertService, GeocodeService, MapDataService, RouteDangerService
 from ..domain.landmarks import LandmarkService
-from ..domain.models import Principal, Scope
+from ..domain.models import Account, Principal, Scope
 from .container import Container
 
 
@@ -35,45 +38,62 @@ async def db_session(c: ContainerDep) -> AsyncIterator[AsyncSession]:
         yield s
 
 
-DbSession = Annotated[AsyncSession, Depends(db_session)]
+# scope="function" (as Sane's own DbSession): the commit runs before the
+# response is sent, so a failed write is never answered with a 2xx, and a
+# member who just joined is saved before their next request.
+DbSession = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
-def session_store(c: ContainerDep, s: DbSession) -> SessionStore:
-    return SessionStore(s, timedelta(days=c.settings.session_ttl_days))
+async def group_id(c: ContainerDep) -> str:
+    """Bugout's group: the Sane group whose members use this Bugout."""
+    return await c.group_id()
 
 
-def magic_links(c: ContainerDep, s: DbSession) -> MagicLinkStore:
-    return MagicLinkStore(s, timedelta(minutes=c.settings.magic_link_minutes))
+GroupId = Annotated[str, Depends(group_id)]
 
 
-Sessions = Annotated[SessionStore, Depends(session_store)]
-MagicLinks = Annotated[MagicLinkStore, Depends(magic_links)]
+def member_repository(s: DbSession, group: GroupId) -> SqlMemberRepository:
+    return SqlMemberRepository(s, group)
 
 
-async def optional_user(request: Request, c: ContainerDep, sessions: Sessions) -> Principal | None:
-    return await sessions.resolve(request.cookies.get(c.settings.session_cookie_name))
+def invite_repository(c: ContainerDep, s: DbSession, group: GroupId) -> SqlInviteRepository:
+    return SqlInviteRepository(s, group, timedelta(days=c.settings.invite_ttl_days))
 
 
-async def current_user(user: Annotated[Principal | None, Depends(optional_user)]) -> Principal:
-    if user is None:
-        raise NotAuthenticated("Sign in first")
-    return user
+Members = Annotated[SqlMemberRepository, Depends(member_repository)]
+InviteRepo = Annotated[SqlInviteRepository, Depends(invite_repository)]
+
+# The signed-in Sane user; 401 (not_authenticated) without a valid session.
+SaneUser = Annotated[User, Depends(get_current_user)]
 
 
-CurrentUser = Annotated[Principal, Depends(current_user)]
+async def current_member(
+    c: ContainerDep, user: SaneUser, members: Members, invites: InviteRepo
+) -> Principal:
+    """The signed-in user as a member of Bugout's group (joining it if they may).
 
-
-async def tenant_scope(c: ContainerDep, user: CurrentUser) -> Scope:
-    """Standalone: every member lives in Bugout's one group, under one persona.
-
-    The group is a real ``sane.tenants`` row. Once members are Sane users with
-    memberships, this comes from ``sane_core.tenancy.get_tenant_scope`` instead.
+    403 ``not_a_member`` for an account that isn't a member and may not join.
     """
-    return Scope(
-        user_id=user.id,
-        tenant_id=await c.group_id(),
-        persona_id=c.settings.bugout_persona_id,
+    account = Account(
+        id=user.id,
+        email=user.email,
+        name=user.display_name,
+        email_verified=user.email_verified_at is not None,
     )
+    return await AccessService(members, invites, c.policy).join(account)
+
+
+CurrentUser = Annotated[Principal, Depends(current_member)]
+
+
+async def tenant_scope(c: ContainerDep, user: CurrentUser, group: GroupId) -> Scope:
+    """Bugout's group, under one persona, for a member of it.
+
+    Membership is checked by ``current_member``; Sane's ``get_tenant_scope``
+    would need Sane's tenancy firewall and persona rows, which Bugout's one
+    group doesn't use.
+    """
+    return Scope(user_id=user.id, tenant_id=group, persona_id=c.settings.bugout_persona_id)
 
 
 TenantScope = Annotated[Scope, Depends(tenant_scope)]
@@ -90,16 +110,11 @@ def route_danger_service(c: ContainerDep, landmarks: Landmarks) -> RouteDangerSe
     return RouteDangerService(landmarks, c.router, c.hazards)
 
 
-def access_service(c: ContainerDep, s: DbSession) -> AccessService:
-    return AccessService(SqlMemberRepository(s), SqlInviteRepository(s), c.policy)
-
-
-def invite_service(s: DbSession) -> InviteService:
-    return InviteService(SqlMemberRepository(s), SqlInviteRepository(s))
+def invite_service(members: Members, invites: InviteRepo) -> InviteService:
+    return InviteService(members, invites)
 
 
 RouteDanger = Annotated[RouteDangerService, Depends(route_danger_service)]
-Access = Annotated[AccessService, Depends(access_service)]
 Invites = Annotated[InviteService, Depends(invite_service)]
 
 

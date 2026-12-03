@@ -1,4 +1,4 @@
-"""Bugout's tables on Sane: the bugout schema, the group link, UUIDv7 ids."""
+"""Bugout's tables on Sane: the bugout schema, the group and user links, UUIDv7 ids."""
 
 from __future__ import annotations
 
@@ -7,13 +7,14 @@ import os
 import uuid
 
 import pytest
+from sane_core.auth.service import create_user
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.adapters.sql.database import Database
 from app.adapters.sql.groups import ensure_group
-from app.adapters.sql.tables import LandmarkRow, UserRow
+from app.adapters.sql.tables import LandmarkRow
 
 from .conftest import fresh_postgres, migrate, needs_postgres
 
@@ -34,17 +35,27 @@ def test_group_is_one_sane_tenant_and_landmarks_point_at_it(database_url):
                 assert count == 1
 
             async for s in db.session():
-                user = UserRow(email="pat@example.com", role="member")
-                s.add(user)
-                await s.flush()
+                user = await create_user(s, email="pat@example.com", email_verified=True)
                 mark = LandmarkRow(
                     user_id=user.id, tenant_id=first, persona_id="default",
                     name="Home", lat=47.6, lng=-117.4,
                 )  # fmt: skip
                 s.add(mark)
                 await s.flush()
-                assert uuid.UUID(user.id).version == 7
                 assert uuid.UUID(mark.id).version == 7
+
+            with pytest.raises(IntegrityError):  # no such Sane user: refused by the foreign key
+                async for s in db.session():
+                    s.add(
+                        LandmarkRow(
+                            user_id=str(uuid.uuid4()),
+                            tenant_id=first,
+                            persona_id="default",
+                            name="Nobody's",
+                            lat=0,
+                            lng=0,
+                        )  # fmt: skip
+                    )
 
             with pytest.raises(IntegrityError):  # no such group: refused by the foreign key
                 async for s in db.session():
@@ -78,14 +89,8 @@ def test_tables_live_in_the_bugout_schema(database_url):
         await engine.dispose()
         return names
 
-    assert asyncio.run(go()) == [
-        "alembic_version",
-        "auth_sessions",
-        "invites",
-        "landmarks",
-        "magic_link_tokens",
-        "users",
-    ]
+    # People, invites and sessions are Sane's (sane.users, sane.invites, ...).
+    assert asyncio.run(go()) == ["alembic_version", "landmarks"]
 
 
 def test_refuses_a_database_with_the_old_tables():

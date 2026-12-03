@@ -15,9 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .base import new_uuid
 
 
+async def find_group(s: AsyncSession, slug: str) -> str | None:
+    """The id of the group ``slug``, or None if there is no such group."""
+    return await s.scalar(select(Tenant.id).where(Tenant.slug == slug))
+
+
 async def ensure_group(s: AsyncSession, slug: str, display_name: str) -> str:
     """Return the id of the group ``slug``, creating it if it isn't there yet."""
-    found = await s.scalar(select(Tenant.id).where(Tenant.slug == slug))
+    found = await find_group(s, slug)
     if found is not None:
         return found
     # Two workers starting at once both get here; the slug is unique, so one insert wins.
