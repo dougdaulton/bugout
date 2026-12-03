@@ -578,7 +578,7 @@ export function MapView({
                 title={HAZARDS[h].blurb}
               >
                 {HAZARDS[h].icon} {HAZARDS[h].label}
-                <span className="ml-0.5 rounded bg-white/25 px-1 text-[10px]">
+                <span className="ml-0.5 rounded bg-black/25 px-1 text-[10px]">
                   {ACTION_BADGE[ACTION_BY_HAZARD[h]]}
                 </span>
               </span>
@@ -1049,7 +1049,7 @@ export function MapView({
                 : "bg-gray-100 text-gray-700 hover:bg-gray-200")
             }
           >
-            {z.label} <span className="opacity-70">{z.region}</span>
+            {z.label} <span className="opacity-80">{z.region}</span>
           </button>
         ))}
       </div>
