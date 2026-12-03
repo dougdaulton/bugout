@@ -4,9 +4,8 @@ Run on their own by the "Tenant isolation" CI job (`pytest -m isolation`,
 from Sane's tenant-isolation workflow), and by the full backend job too.
 
 Standalone Bugout is one group, so these probes work on the SQL repository
-with two real ``sane.tenants`` rows. A probe through the HTTP API, with a
-member of each group signed in, waits until members are Sane users with
-memberships (``api/deps.py::tenant_scope``).
+with two real ``sane.tenants`` rows and two Sane users. The HTTP API takes
+the scope from one place, ``api/deps.py::tenant_scope`` (Bugout's group).
 """
 
 from __future__ import annotations
@@ -14,12 +13,13 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from sane_core.auth.service import create_user
 from sqlalchemy import select
 
 from app.adapters.sql.database import Database
 from app.adapters.sql.groups import ensure_group
 from app.adapters.sql.repositories import SqlLandmarkRepository
-from app.adapters.sql.tables import LandmarkRow, UserRow
+from app.adapters.sql.tables import LandmarkRow
 from app.domain.errors import NotFound
 from app.domain.models import LandmarkDraft, Scope
 
@@ -42,10 +42,8 @@ async def _two_groups(db: Database) -> tuple[Scope, Scope, str]:
         group_a = await ensure_group(s, "isolation-a", "Isolation A")
         group_b = await ensure_group(s, "isolation-b", "Isolation B")
     async for s in db.session():
-        ann = UserRow(email="ann@example.com", role="member")
-        bob = UserRow(email="bob@example.com", role="member")
-        s.add_all([ann, bob])
-        await s.flush()
+        ann = await create_user(s, email="ann@example.com", email_verified=True)
+        bob = await create_user(s, email="bob@example.com", email_verified=True)
         scope_a = Scope(user_id=ann.id, tenant_id=group_a, persona_id=PERSONA)
         scope_b = Scope(user_id=bob.id, tenant_id=group_b, persona_id=PERSONA)
         mark = await SqlLandmarkRepository(s).add(scope_a, _draft("Ann's home", shared=True))
