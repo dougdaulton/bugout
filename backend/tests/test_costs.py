@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from .conftest import BACKEND
-from .test_api import client, demo_app  # noqa: F401  (a fixture)
+from .test_api import client, configure, demo_app  # noqa: F401  (fixtures)
 
 pytestmark = pytest.mark.anyio
 
