@@ -93,7 +93,9 @@ class Container:
             alerts=CachedAlertFeed(NwsAlertFeed(http, nws_ua), settings.feed_cache_seconds),
             geocoder=NominatimGeocoder(http, settings.http_user_agent),
             # The key is the app's openrouteservice Connection, read per call.
-            router=OpenRouteServiceRouter(http, AppApiKey(db, OPENROUTESERVICE)),
+            router=OpenRouteServiceRouter(
+                http, AppApiKey(db, OPENROUTESERVICE), settings.openrouteservice_url
+            ),
             policy=access_policy(settings, sane_settings()),
         )
         parts.update(overrides)
