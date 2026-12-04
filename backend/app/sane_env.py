@@ -112,9 +112,32 @@ def sane_settings(env: Mapping[str, str]) -> dict[str, str]:
     return {k: v for k, v in out.items() if v}
 
 
+def async_database_url(url: str) -> str:
+    """``DATABASE_URL`` with the asyncpg driver Sane opens it with.
+
+    Docker, compose files and hosting panels write ``postgresql://`` (or
+    ``postgres://``) with no driver. Bugout's own settings add ``+asyncpg``,
+    but Sane reads ``DATABASE_URL`` as given, and SQLAlchemy then picks
+    psycopg, which refuses the ``server_settings`` that Sane's migrations
+    pass (``invalid connection option "server_settings"``): ``db upgrade``
+    fails. A URL that already names a driver is left as it is.
+    """
+    stripped = url.strip()
+    for prefix in ("postgres://", "postgresql://"):
+        if stripped.startswith(prefix):
+            return "postgresql+asyncpg://" + stripped[len(prefix) :]
+    return url
+
+
 def apply(environ: MutableMapping[str, str] | None = None) -> None:
-    """Set each Sane setting from Bugout's where it is unset or empty."""
+    """Set each Sane setting from Bugout's where it is unset or empty.
+
+    ``DATABASE_URL`` is the one setting changed in place: a URL with no driver
+    gets asyncpg's (:func:`async_database_url`).
+    """
     env = os.environ if environ is None else environ
+    if env.get("DATABASE_URL"):
+        env["DATABASE_URL"] = async_database_url(env["DATABASE_URL"])
     for key, value in sane_settings(env).items():
         if not env.get(key):
             env[key] = value
