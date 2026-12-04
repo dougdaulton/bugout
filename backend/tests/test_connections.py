@@ -25,6 +25,8 @@ from app.adapters.sql.connections import (
 from app.adapters.sql.database import Database
 from app.adapters.standalone.feeds import OpenRouteServiceRouter
 
+ORS_DIRECTIONS = "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson"
+
 pytestmark = pytest.mark.anyio
 
 KEY = "test-ors-key-one"
@@ -35,12 +37,13 @@ ORIGIN, DEST = (-117.40, 47.66), (-117.20, 47.70)
 class FakeOrs:
     """openrouteservice's directions endpoint: accepts only ``accept``."""
 
-    def __init__(self, accept: str) -> None:
+    def __init__(self, accept: str, url: str = ORS_DIRECTIONS) -> None:
         self.accept = accept
+        self.url = url
         self.seen: list[str | None] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        assert str(request.url) == OpenRouteServiceRouter.URL
+        assert str(request.url) == self.url
         self.seen.append(request.headers.get("Authorization"))
         if request.headers.get("Authorization") != self.accept:
             return httpx.Response(403, json={"error": "Access to this API has been disallowed"})

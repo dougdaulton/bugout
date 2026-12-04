@@ -15,6 +15,8 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sane_core.security.ratelimit import rate_limit
 
+from app.adapters.standalone.feeds import OPENROUTESERVICE_URL
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -35,6 +37,9 @@ class Settings(BaseSettings):
     invite_ttl_days: int = 365
 
     openrouteservice_api_key: str | None = None
+    # openrouteservice's base address, without the /v2/... path. Its old host,
+    # api.openrouteservice.org, was shut down in Nov 2026; HeiGIT serves it now.
+    openrouteservice_url: str = OPENROUTESERVICE_URL
 
     demo: bool = False
     # In demo mode, show a made-up fire instead of the live feeds (which are empty
@@ -69,6 +74,12 @@ class Settings(BaseSettings):
             if v.startswith(prefix):
                 return "postgresql+asyncpg://" + v[len(prefix) :]
         return v
+
+    @field_validator("openrouteservice_url")
+    @classmethod
+    def _ors_url(cls, v: str) -> str:
+        # A blank line in .env (OPENROUTESERVICE_URL=) means the default host.
+        return v.strip() or OPENROUTESERVICE_URL
 
     @field_validator("rate_limit_map_data", "rate_limit_alerts")
     @classmethod

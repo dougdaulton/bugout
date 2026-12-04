@@ -164,6 +164,7 @@ any `.env*` file but the template, or if the template holds a value.
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google OAuth client. Redirect URI `https://<site>/api/auth/callback/google`. |
 | `POSTGRES_PASSWORD` | The production database password. |
 | `OPENROUTESERVICE_API_KEY` | Optional: real driving routes. Seeds the app's `openrouteservice` Connection (encrypted by sane-core) on first start; after that admins replace the key at `/admin`. Without a key, the route check uses a straight line. |
+| `OPENROUTESERVICE_URL` | Optional: openrouteservice's base address. Default `https://api.heigit.org/openrouteservice` (the old `api.openrouteservice.org` was shut down in Nov 2026); set it only for another host. |
 | `RESEND_API_KEY` | Optional: email sign-in links (sane-core reads it under this name). Without it they're off in production. |
 | `SIGNUP` | Optional: `open` (the default; anyone with a proved email) or `invite` (only invites, the owner and `ALLOWED_EMAILS`). |
 | `ALLOWED_EMAILS` | Optional, with `SIGNUP=invite`: extra accounts allowed in without an invite. |
