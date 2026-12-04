@@ -99,6 +99,11 @@ app itself: owner `app:bugout` (Sane's `APP_ID`, which `sane_env.py` sets to
   `sane_core.email` does: `ok` after a route, `failed` when the service
   refuses the key (401/403), and `last_used_at`. No key, an unreadable one or
   no database: a straight line, as before.
+- **Where it calls:** `https://api.heigit.org/openrouteservice/v2/directions/...`
+  (`OPENROUTESERVICE_URL` is the base, without `/v2`). HeiGIT took over
+  openrouteservice and shut down `api.openrouteservice.org` in Nov 2026;
+  existing keys work on the new host unchanged, and keys are managed at
+  account.heigit.org.
 - **Bootstrap: seeded on startup.** When `OPENROUTESERVICE_API_KEY` is set and
   there is no `openrouteservice` Connection yet, the API creates it as it
   starts (audited as Sane itself). After that the Connection is the key and

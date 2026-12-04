@@ -186,14 +186,25 @@ class StaticKey:
         return None
 
 
+#: openrouteservice's API, as HeiGIT serves it since api.openrouteservice.org
+#: was shut down (Nov 2026). Existing keys work here unchanged. Set
+#: OPENROUTESERVICE_URL to use another host, such as a self-hosted instance.
+OPENROUTESERVICE_URL = "https://api.heigit.org/openrouteservice"
+DIRECTIONS_PATH = "/v2/directions/driving-car/geojson"
+
+
 class OpenRouteServiceRouter:
     """Driving routes from openrouteservice. The key is read on every call."""
 
-    URL = "https://api.openrouteservice.org/v2/directions/driving-car/geojson"
-
-    def __init__(self, client: httpx.AsyncClient, key: ApiKeySource) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        key: ApiKeySource,
+        base_url: str = OPENROUTESERVICE_URL,
+    ) -> None:
         self.client = client
         self.key = key
+        self.url = base_url.rstrip("/") + DIRECTIONS_PATH
 
     async def driving_route(self, origin: LngLat, dest: LngLat) -> RouteResult | None:
         api_key = await self.key.get()
@@ -201,7 +212,7 @@ class OpenRouteServiceRouter:
             return None
         try:
             res = await self.client.post(
-                self.URL,
+                self.url,
                 headers={"Authorization": api_key},
                 json={"coordinates": [list(origin), list(dest)]},
             )

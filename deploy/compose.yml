@@ -31,6 +31,7 @@ x-backend-env: &backend-env
   RESEND_API_KEY:
   EMAIL_FROM: ${EMAIL_FROM:-Bugout <noreply@bugout.report>}
   OPENROUTESERVICE_API_KEY:
+  OPENROUTESERVICE_URL:
   CONTACT_EMAIL:
   DEMO: ${DEMO:-0}
   DEMO_SCENARIO: ${DEMO_SCENARIO:-1}
