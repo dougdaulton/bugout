@@ -3,7 +3,7 @@
 ## Bugout runs on sane-core
 
 The API is built by `sane_core.main.create_sane_app` (`backend/app/api/app.py`),
-pinned to sane-core 1.1.0a2 (`backend/pyproject.toml`: the dependency, the git
+pinned to sane-core 1.1.0a3 (`backend/pyproject.toml`: the dependency, the git
 tag in `[tool.uv.sources]` and `[tool.sane].sane_core_version`; bump all three
 together). Bugout's own routers mount first through `extra_routers`, so its
 `/api/v1/health` answers where Sane has the same path. Sign-in, sessions, users
@@ -58,6 +58,19 @@ the browser smoke tests too.
   before the first seed Bugout's routes answer Sane's `demo_not_seeded` (503).
   The screens show Sane's reset interval (`demo` on `/auth/providers`). Only
   the made-up "Demo Ridge Fire" is Bugout's own.
+- **Profile pictures (from 1.1.0a3) are Sane's, and not in the screens yet.**
+  Sane serves `/api/v1/auth/me/picture` and its migration adds two nullable
+  columns to `sane.users` (the `migrate` service runs it). Bugout's screens
+  don't offer an upload, and Bugout sets no media store, so a picture sent to
+  the API lands in `/app/data/media` inside the backend container and is lost
+  on the next deploy. Give `MEDIA_STORE_DIR` a volume before the screens show
+  pictures. HEIC needs `sane-core[heic]`, which Bugout doesn't install.
+- **Security headers:** Sane 1.1.0a3's screen headers (a nonce
+  Content-Security-Policy and the rest) come from `@tortu-ai/sane-ui/security`,
+  which Bugout's screens don't use yet (the package isn't on npm), so the bump
+  changes no header on Bugout's pages. When they adopt it, `csp.extend` needs
+  the map tile host (`MAPS_TILE_URL`, OpenStreetMap by default); the hazard
+  and evacuation feeds are fetched by the backend, not the browser.
 
 ### Settings: Bugout's names, Sane's settings
 
