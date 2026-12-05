@@ -15,6 +15,16 @@ services:
       traefik.http.routers.bugout.rule: Host(`${SITE_ADDRESS:-bugout.report}`)
       traefik.http.routers.bugout.tls.certresolver: myresolver
       traefik.http.services.bugout.loadbalancer.server.port: "3000"
+      # www.bugout.report answers only with a permanent redirect to the apex, path
+      # kept. Its own router, so Traefik gets it its own certificate.
+      traefik.http.routers.bugout-www.entrypoints: websecure
+      traefik.http.routers.bugout-www.rule: Host(`www.${SITE_ADDRESS:-bugout.report}`)
+      traefik.http.routers.bugout-www.tls.certresolver: myresolver
+      traefik.http.routers.bugout-www.middlewares: bugout-www-redirect
+      traefik.http.routers.bugout-www.service: bugout
+      traefik.http.middlewares.bugout-www-redirect.redirectregex.regex: "^https?://www\\.([^/]+)(.*)"
+      traefik.http.middlewares.bugout-www-redirect.redirectregex.replacement: "https://$${1}$${2}"
+      traefik.http.middlewares.bugout-www-redirect.redirectregex.permanent: "true"
 
 networks:
   traefik:

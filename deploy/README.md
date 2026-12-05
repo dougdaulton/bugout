@@ -17,6 +17,13 @@ below includes `compose.traefik.yml` (production) or `compose.demo-traefik.yml`
 (demo). When it moves to the shared Caddy, drop those files and use
 `compose.demo-edge.yml` for the demo.
 
+DNS (Cloudflare, DNS only, grey cloud): `bugout.report` points at the
+droplet, and `www.bugout.report` points at the same place (a CNAME to
+`bugout.report` is fine). Both need to be there before production starts,
+or the certificate for the missing one fails; a proxied (orange cloud) `www`
+breaks the certificate check. `www.bugout.report` answers with a permanent
+redirect to `https://bugout.report`, path kept.
+
 ## First deploy from this layout: the cutover
 
 ### 1. Before you pull: note what's running
