@@ -6,6 +6,9 @@ account. Sign in to drop your own landmarks (home, rally points, people) and see
 at a glance which evacuation zone each one is in, color-graded by level, plus a
 driving-route "is the way out safe?" check.
 
+**Live app: <https://bugout.report>. Demo: <https://demo.bugout.report>.**
+Built on [Sane](https://sane.build) ([source](https://github.com/tortu-ai/sane)).
+
 > **Planning aid only, not an official alert tool.** For life-safety, rely on
 > **Alert Spokane / CodeRed** and **Watch Duty**. Spokane's own evacuation map
 > carries the same warning.
@@ -22,6 +25,9 @@ Or run the same demo yourself in one command (Docker, no accounts or keys):
 docker compose -f deploy/compose.yml -f deploy/compose.demo.yml up --build
 # open http://localhost:3000 and press "Enter as Admin"
 ```
+
+Building it, with Docker or for development, needs read access to the Sane
+repo, which is private until it goes public.
 
 ---
 
@@ -46,8 +52,10 @@ All of the logic is Python. The screens are a thin Next.js app.
   zones of concern from the API. See [`docs/SANE.md`](docs/SANE.md).
 - **Layout** follows the Sane App Dev Standard: one tree at the repo root, in
   the shape `sane init` writes (`backend/`, `frontend/`, `deploy/`, `scripts/`
-  and a committed secrets template, `.env.example`). Bugout is a prototype
-  because of the adapters it runs; moving onto sane-core is one pull request.
+  and a committed secrets template, `.env.example`). The API already runs on
+  sane-core (above). Still Bugout's own: the domain logic and its routes
+  (landmarks, zone grading, the route check, alerts, address lookup, admin)
+  and the screens, which don't use Sane's UI package yet.
 
 ### What it does
 

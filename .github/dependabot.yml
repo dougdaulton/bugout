@@ -1,0 +1,36 @@
+# Dependabot: security updates only.
+#
+# Version updates are off: open-pull-requests-limit: 0 stops Dependabot from
+# opening routine version-bump pull requests (GitHub's documented way to keep
+# only security updates). Security updates are separate and still open pull
+# requests when an advisory affects a dependency; they need "Dependabot
+# security updates" turned on in the repo's settings (Code security).
+#
+# While tortu-ai/sane is private, Dependabot's pull requests can't install
+# sane-core (no repo secrets), so their CI fails at that step; see
+# docs/SANE.md.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: "docker"
+    directory: "/deploy"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
