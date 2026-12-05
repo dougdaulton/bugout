@@ -22,7 +22,9 @@ the screens.
 ## What demo mode changes
 
 - **Sign-in:** Google and email sign-in are replaced by sane-core's one-click
-  demo sign-in, which only exists when `DEMO=1` (`POST /api/v1/auth/demo`). It
+  demo sign-in, which only exists when `DEMO=1` (`POST /api/v1/auth/demo`).
+  `DEMO_GOOGLE_SIGN_IN=1` adds Google back for the operator's own account (see
+  below). It
   signs in as `demo@example.com`, the demo group's admin. (The old member login
   is gone; Sane's demo has one sign-in user.)
 - **Data:** the deploy step runs Sane's demo seed (`python -m app.cli demo
@@ -43,7 +45,9 @@ the screens.
   group Sane's seed marked (`demo_marks`), groups only demo users belong to,
   and what hangs off them. Bugout's seeder removes the demo group's landmarks
   first (Bugout's tables are outside Sane's metadata). An operator's own
-  account, or any other group, is never touched.
+  account, or any other group, is never touched. A kept account's membership
+  and places in the demo group come back after the reset (below); anyone
+  else's go with the group.
 - **Production guard (Sane's):** the demo runs with `ENV=production`, and the
   reset deletes rows, so it also needs `DEMO_ALLOW_PRODUCTION_RESET=true`.
   `compose.demo.yml` sets it for the demo's containers; nothing else may.
@@ -51,6 +55,34 @@ the screens.
   "Demo Ridge Fire" with Level 1, 2 and 3 zones east of Spokane, so the colors,
   banners and route check have something to show. The map labels it DEMO.
   Set `DEMO_SCENARIO=0` to show the live layers instead. Weather alerts stay live.
+
+## Keeping your own account through resets
+
+For screenshots that stay put, the operator can sign in to the demo with their
+own Google account and flag it "keep on demo reset". A reset then gives it back
+its places and its role in the new demo group. No address goes in the
+repository or the compose files.
+
+1. On the demo server, set `DEMO_GOOGLE_SIGN_IN=1` beside the Google client
+   (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`), and add the demo's callback,
+   `https://demo.bugout.report/api/auth/callback/google`, to that client in
+   Google Cloud. The sign-in page then offers Google as well as the demo
+   button. Sign-up there is by invite only, so nobody else can make an
+   account.
+2. Enter as Admin and invite your address on the admin screen.
+3. Sign in with Google at that address (before the next reset, which clears
+   invites).
+4. On the server, make that account a Sane admin (it has to exist first):
+   `docker compose -f compose.yml -f compose.demo.yml exec api python -m app.cli admin grant you@example.com`
+   (`--force` if it is signed in).
+5. On the admin screen, press **Keep on demo reset** beside your account.
+
+Only a Sane admin can set or clear the flag: every visitor is the demo group's
+admin, so the group role isn't enough. Others see "kept on demo reset" beside
+the account. The flag is a membership in a holding group
+(`bugout-demo-kept`), which is not demo data; a reset moves the kept account's
+places there and back (`backend/app/adapters/sql/demo_seed.py`). The demo's
+own accounts can't be kept.
 
 ## demo.bugout.report
 

@@ -19,7 +19,10 @@ What it decides:
   Resend when its key is set; without one it is printed to the API's log
   outside production (as Bugout's own sign-in did) and off in production.
   Neither is on for a demo site, which signs in with Sane's one-click demo
-  user.
+  user. ``DEMO_GOOGLE_SIGN_IN=1`` adds Google to a demo site, for the
+  operator's own account (which an admin can keep through every reset): sign-up
+  there is then by invite only, so a Google account gets in only with an
+  invite from the demo's admin screen.
 * Who may get an account (Sane's sign-up gate), picked by ``SIGNUP``:
 
   * ``open`` (the default): anyone may sign up (``SIGNUP_MODE=open``) and
@@ -77,13 +80,16 @@ def sane_settings(env: Mapping[str, str]) -> dict[str, str]:
     demo = _flag(env.get("DEMO"))
     google_id = env.get("AUTH_GOOGLE_CLIENT_ID") or env.get("AUTH_GOOGLE_ID") or ""
     google_secret = env.get("AUTH_GOOGLE_CLIENT_SECRET") or env.get("AUTH_GOOGLE_SECRET") or ""
+    # A demo site has Google only when DEMO_GOOGLE_SIGN_IN asks for it.
+    demo_google = demo and _flag(env.get("DEMO_GOOGLE_SIGN_IN"))
+    google_on = demo_google or not demo
     resend = bool(env.get("RESEND_API_KEY"))
     prod = (env.get("ENV") or "").strip().lower() == "production"
 
     out = {
         "AUTH_PASSWORD_ENABLED": "false",
         "AUTH_MICROSOFT_ENABLED": "false",
-        "AUTH_GOOGLE_ENABLED": str(bool(google_id and google_secret and not demo)).lower(),
+        "AUTH_GOOGLE_ENABLED": str(bool(google_id and google_secret and google_on)).lower(),
         "AUTH_MAGIC_LINK_ENABLED": str((resend or not prod) and not demo).lower(),
         "MAGIC_LINK_PROVIDER": "resend" if resend or prod else "console",
         "AUTH_GOOGLE_CLIENT_ID": google_id,
@@ -102,7 +108,10 @@ def sane_settings(env: Mapping[str, str]) -> dict[str, str]:
     if signup not in SIGNUP_CHOICES:
         msg = f"SIGNUP must be one of {', '.join(SIGNUP_CHOICES)}, not {signup!r}"
         raise ValueError(msg)
-    if signup == "open":
+    if demo_google:
+        # Google on a demo site: an account only with an invite, never open.
+        out["SIGNUP_MODE"] = "invite_only"
+    elif signup == "open":
         out["SIGNUP_MODE"] = "open"
     else:
         allowed = _emails(env.get("OWNER_EMAIL")) + _emails(env.get("ALLOWED_EMAILS"))

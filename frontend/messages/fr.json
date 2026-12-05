@@ -69,6 +69,9 @@
       "members": {
         "title": "Membres ({count, number})",
         "you": "(vous)",
+        "keep": "Conserver à la réinitialisation",
+        "unkeep": "Ne plus conserver",
+        "kept": "conservé à la réinitialisation",
         "joined": "inscrit le {date}",
         "owner": "La personne propriétaire est toujours administratrice.",
         "ownerWithEmail": "La personne propriétaire ({email}) est toujours administratrice.",

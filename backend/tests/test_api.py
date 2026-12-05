@@ -19,6 +19,7 @@ from sane_core.plugins.builtin.oauth_connect import magic_link as sane_magic_lin
 from sqlalchemy import func, select
 
 from app import sane_env
+from app.adapters.sql.members import SqlMemberRepository
 from app.api import create_app
 from app.config import Settings
 
@@ -363,6 +364,45 @@ async def test_admin_invites(demo_app):
         assert (await admin.delete("/api/v1/admin/invites/not-one")).status_code == 204
 
 
+async def test_keep_on_demo_reset_needs_a_sane_admin(demo_app):
+    async with client(demo_app) as visitor, client(demo_app) as operator:
+        await demo_login(visitor)  # every visitor is the demo group's admin
+        op_id = await sign_in_as(demo_app, operator, "operator@example.org", create=True)
+        c = demo_app.state.container
+        group = await c.group_id()
+        async for s in c.db.session():
+            await SqlMemberRepository(s, group).add(op_id, "admin")
+        url = f"/api/v1/admin/members/{op_id}/keep-on-demo-reset"
+
+        ov = (await visitor.get("/api/v1/admin")).json()
+        assert ov["demoKeep"] == {"canSet": False, "kept": []}
+        r = await visitor.put(url, json={"keep": True})
+        assert r.status_code == 403
+
+        async for s in c.db.session():
+            user = await s.get(User, op_id)
+            assert user is not None
+            user.is_sane_admin = True  # python -m app.cli admin grant EMAIL
+        assert (await operator.put(url, json={"keep": True})).json()["keepOnDemoReset"]
+        ov = (await operator.get("/api/v1/admin")).json()
+        assert ov["demoKeep"] == {"canSet": True, "kept": [op_id]}
+        assert (await visitor.get("/api/v1/admin")).json()["demoKeep"]["kept"] == [op_id]
+
+        # The demo's own accounts always reset; strangers aren't members.
+        demo2 = next(m["id"] for m in ov["members"] if m["email"] == "demo2@example.com")
+        r = await operator.put(
+            f"/api/v1/admin/members/{demo2}/keep-on-demo-reset", json={"keep": True}
+        )
+        assert r.status_code == 422
+        r = await operator.put(
+            "/api/v1/admin/members/nobody/keep-on-demo-reset", json={"keep": True}
+        )
+        assert r.status_code == 404
+
+        assert not (await operator.put(url, json={"keep": False})).json()["keepOnDemoReset"]
+        assert (await operator.get("/api/v1/admin")).json()["demoKeep"]["kept"] == []
+
+
 class FakeOrs:
     """openrouteservice's directions endpoint, accepting one made-up key."""
 
@@ -641,6 +681,13 @@ def test_sane_settings_from_bugout_names():
 
     demo = sane_env.sane_settings({**env, "DEMO": "1"})
     assert demo["AUTH_GOOGLE_ENABLED"] == demo["AUTH_MAGIC_LINK_ENABLED"] == "false"
+    # Google on a demo site only when asked for, and then sign-up is by invite only.
+    demo_google = sane_env.sane_settings({**env, "DEMO": "1", "DEMO_GOOGLE_SIGN_IN": "1"})
+    assert demo_google["AUTH_GOOGLE_ENABLED"] == "true"
+    assert demo_google["AUTH_MAGIC_LINK_ENABLED"] == "false"
+    assert demo_google["SIGNUP_MODE"] == "invite_only"
+    assert "SIGNUP_ALLOWED_EMAILS" not in demo_google
+    assert sane_env.sane_settings({"DEMO_GOOGLE_SIGN_IN": "1", **env})["SIGNUP_MODE"] == "allowlist"
     bare = sane_env.sane_settings({})
     assert bare["SIGNUP_MODE"] == "open" and "SIGNUP_ALLOWED_EMAILS" not in bare
     # Open sign-up is the default; the allowlist only applies with SIGNUP=invite.

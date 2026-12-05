@@ -18,6 +18,8 @@ type AdminOverview = {
     role: "admin" | "member";
     createdAt: string | null;
   }[];
+  // Demo sites only: who comes through every reset, and whether you may change it.
+  demoKeep?: { canSet: boolean; kept: string[] };
 };
 
 type AppConnection = {
@@ -47,6 +49,20 @@ export default async function AdminPage() {
     iso ? format.dateTime(new Date(iso), { dateStyle: "medium" }) : "";
 
   // ---- server actions (the backend checks the admin role and the email) ----
+  async function setKeep(formData: FormData) {
+    "use server";
+    const id = String(formData.get("id") ?? "");
+    const keep = formData.get("keep") === "1";
+    if (!id) return;
+    await serverApi(`/api/v1/admin/members/${encodeURIComponent(id)}/keep-on-demo-reset`, {
+      method: "PUT",
+      body: { keep },
+    }).catch(() => {
+      /* not a Sane admin, or a demo account: nothing changes */
+    });
+    revalidatePath("/admin");
+  }
+
   async function addInvite(formData: FormData) {
     "use server";
     const email = String(formData.get("email") ?? "").trim();
@@ -184,6 +200,23 @@ export default async function AdminPage() {
               <span className="flex-none text-xs text-gray-500">
                 {t("admin.members.joined", { date: shortDate(u.createdAt) })}
               </span>
+              {overview.demoKeep?.canSet ? (
+                <form action={setKeep} className="flex-none">
+                  <input type="hidden" name="id" value={u.id} />
+                  <input
+                    type="hidden"
+                    name="keep"
+                    value={overview.demoKeep.kept.includes(u.id) ? "0" : "1"}
+                  />
+                  <button type="submit" className="text-xs font-medium text-brand-700 underline">
+                    {overview.demoKeep.kept.includes(u.id)
+                      ? t("admin.members.unkeep")
+                      : t("admin.members.keep")}
+                  </button>
+                </form>
+              ) : overview.demoKeep?.kept.includes(u.id) ? (
+                <span className="flex-none text-xs text-gray-500">{t("admin.members.kept")}</span>
+              ) : null}
             </li>
           ))}
         </ul>

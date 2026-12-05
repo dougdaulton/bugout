@@ -35,6 +35,9 @@ x-backend-env: &backend-env
   CONTACT_EMAIL:
   DEMO: ${DEMO:-0}
   DEMO_SCENARIO: ${DEMO_SCENARIO:-1}
+  # 1 adds Google sign-in to a demo site (invite only), for the operator's own
+  # account, which a Sane admin can keep through every reset (docs/DEMO.md).
+  DEMO_GOOGLE_SIGN_IN:
   # Sane's demo reset (compose.demo.yml sets the second for the demo site only).
   DEMO_RESET_CRON:
   DEMO_ALLOW_PRODUCTION_RESET:

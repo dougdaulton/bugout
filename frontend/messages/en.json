@@ -65,6 +65,9 @@
       "members": {
         "title": "Members ({count, number})",
         "you": "(you)",
+        "keep": "Keep on demo reset",
+        "unkeep": "Stop keeping",
+        "kept": "kept on demo reset",
         "joined": "joined {date}",
         "owner": "The owner is always admin.",
         "ownerWithEmail": "The owner ({email}) is always admin.",

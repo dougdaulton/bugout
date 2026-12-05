@@ -30,7 +30,7 @@ from sane_core.tenancy.models import Tenant
 from sqlalchemy import func, select
 
 from app import sane_env
-from app.adapters.sql.demo_seed import NAMESPACE
+from app.adapters.sql.demo_seed import NAMESPACE, kept_user_ids, set_kept
 from app.adapters.sql.groups import ensure_group, find_demo_group
 from app.adapters.sql.members import SqlInviteRepository, SqlMemberRepository
 from app.adapters.sql.tables import LandmarkRow
@@ -216,3 +216,65 @@ async def test_demo_group_is_the_marked_one(configure, database_url):
             await container.group_id()
     finally:
         await container.close()
+
+
+# ---- kept accounts: the operator's own sign-in, through every reset --------
+
+
+async def _landmarks_of(s, user_id: str) -> list[tuple[str, str]]:
+    rows = await s.execute(select(LandmarkRow).where(LandmarkRow.user_id == user_id))
+    return [(lm.name, lm.tenant_id) for lm in rows.scalars()]
+
+
+async def test_a_kept_account_keeps_its_places_and_role_through_resets(configure):
+    await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
+    load_demo_seeders()
+    settings = Settings(_env_file=None)
+    session = get_sessionmaker()
+    async with session() as s:
+        assert (await seed_demo(s)).created
+        await s.commit()
+
+    async with session() as s:
+        group = await find_demo_group(s)
+        assert group is not None
+        keeper = await create_user(s, email="keeper@example.org", email_verified=True)
+        dropped = await create_user(s, email="dropped@example.org", email_verified=True)
+        for user, role in ((keeper, "admin"), (dropped, "member")):
+            await SqlMemberRepository(s, group).add(user.id, role)
+            s.add(
+                LandmarkRow(
+                    user_id=user.id,
+                    tenant_id=group,
+                    persona_id=settings.bugout_persona_id,
+                    name=f"{user.email} home",
+                    kind="home",
+                    lat=47.66,
+                    lng=-117.42,
+                    shared=True,
+                )
+            )
+        await s.flush()
+        await set_kept(s, keeper.id, True, demo_group=group)
+        await set_kept(s, dropped.id, True, demo_group=group)
+        await set_kept(s, dropped.id, False, demo_group=group)  # changed their mind
+        keeper_id, dropped_id = keeper.id, dropped.id
+        await s.commit()
+
+    for _ in range(2):  # and the reset after that
+        await _run_reset_job()
+        async with session() as s:
+            new_group = await find_demo_group(s)
+            assert new_group is not None and new_group != group
+            assert await kept_user_ids(s) == {keeper_id}
+            member = await SqlMemberRepository(s, new_group).membership(keeper_id)
+            assert member is not None and member.role == "admin"
+            assert await _landmarks_of(s, keeper_id) == [("keeper@example.org home", new_group)]
+            # Not kept: the account stays (not demo data), its place and membership go.
+            assert await s.get(User, dropped_id) is not None
+            assert await _landmarks_of(s, dropped_id) == []
+            assert await SqlMemberRepository(s, new_group).membership(dropped_id) is None
+            # The demo's own story is whole again beside the kept account.
+            state = await _demo_state(s)
+            assert len(state["landmarks"]) == DEMO_LANDMARKS + 1
+            group = new_group

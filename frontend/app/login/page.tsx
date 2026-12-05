@@ -61,6 +61,15 @@ export default async function LoginPage({
         {providers.demo ? (
           <div className="mt-6 space-y-3">
             <DemoSignIn />
+            {/* A demo site turns Google on only for its kept accounts (DEMO_KEEP_ACCOUNTS). */}
+            {googleSignInEnabled ? (
+              <a
+                href="/api/v1/auth/oauth/google/authorize?next=%2Fmap"
+                className="block w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-center font-medium text-gray-700 shadow-sm hover:bg-gray-50"
+              >
+                {t("login.google")}
+              </a>
+            ) : null}
             <p className="text-center text-xs text-gray-500">
               {t("login.demo.note", { every: t("demo.resetEvery", resetInterval(providers.demo)) })}
             </p>
