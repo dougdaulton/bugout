@@ -15,8 +15,9 @@ Who may call what:
 
 On a demo site, ``?view=simulated`` swaps the fire and evac layers for the
 made-up fire in ``/map-data``, ``/landmarks/status`` and ``/route-danger``,
-placed around the caller's own home (or a fixed public place). Elsewhere it is
-ignored.
+placed around the caller's own home (or a fixed public place), and
+``?view=replay&step=N`` for one step of the real August 2026 Old Trails Fire
+(``domain/replay.py``). Elsewhere both are ignored.
 """
 
 from __future__ import annotations
@@ -128,7 +129,8 @@ async def map_data(_: MapDataLimit, service: MapData) -> dict[str, Any]:
     """The fire and evac layers. Public: the same for everyone, from the plugin's cache.
 
     On a demo site, ``?view=simulated`` serves the made-up fire instead, placed
-    around the signed-in caller's own home, or the fixed public place.
+    around the signed-in caller's own home, or the fixed public place;
+    ``?view=replay&step=N`` serves one step of the Old Trails replay.
     """
     snapshot = await service.snapshot()
     body = views.map_data_view(snapshot)

@@ -65,6 +65,19 @@ the screens.
   out to 1.5 km from the fire, Level 2 to 3.6 km (the place sits here), Level
   1 to 6 km. Each place's fire is built once (under a second) and kept in
   memory. It is a picture for a demo, not a fire model to plan by.
+- **Replay Aug 2026** (`backend/app/domain/replay.py`): the strip's second
+  button replays the real Old Trails Fire (August 1, 2026, west of Spokane;
+  NIFC incident 2026-WANES-001845) on a sped-up clock, 5 seconds a step:
+  reported at 11:59 AM, mapped at 3:34 PM and 7:12 PM, mapped again on Aug 3
+  at 3:57 AM, contained Aug 18. The perimeters are NIFC's (WFIGS Daily
+  Perimeters), copied into `backend/app/domain/data/old_trails_2026.geojson`
+  and simplified to about 50 m; the map credits NIFC while the replay is on.
+  The evacuation levels are Bugout's own rings around each perimeter (the
+  same 1.5, 3.6 and 6 km as the made-up fire), not the official orders, and
+  each ring's name says so. The strip reads "Demo: replay of the August 2026
+  fire using historical data, not a live alert", with a Pacific-time clock
+  and pause, restart and skip. Statuses and the route check follow the step
+  on the map (`?view=replay&step=N`); production ignores that view.
 
 ## Terrain data
 

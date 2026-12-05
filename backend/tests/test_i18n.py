@@ -13,6 +13,7 @@ from sane_core.i18n import add_catalog, is_machine_translated, translate
 from app.api import create_app
 from app.api.app import LOCALES
 from app.domain.demo import DEMO_SCENARIO_NOTICE, DEMO_SCENARIO_NOTICE_KEY
+from app.domain.replay import DEMO_REPLAY_NOTICE
 
 from .conftest import load_demo_seeders
 from .fakes import FakeAlerts, FakeGeocoder, FakeHazards, FakeRouter
@@ -91,3 +92,7 @@ async def test_errors_and_the_demo_notice_follow_accept_language(scenario_app):
         en = (await c.get(sim)).json()
         assert en["notice"] == DEMO_SCENARIO_NOTICE
         assert es["notice"] and es["notice"] != en["notice"]
+
+        replay = "/api/v1/map-data?view=replay&step=1"
+        fr = (await c.get(replay, headers={"Accept-Language": "fr"})).json()
+        assert fr["notice"] and fr["notice"] != DEMO_REPLAY_NOTICE

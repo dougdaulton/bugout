@@ -31,6 +31,7 @@ from ..domain.hazards import (
 from ..domain.landmarks import LandmarkService
 from ..domain.models import Account, Principal, Scope
 from ..domain.ports import HazardFeed, RouteCheck
+from ..domain.replay import LAST_STEP, ReplayHazards
 from ..domain.simulation import SimulatedHazards, home_anchor
 from .container import Container
 
@@ -109,13 +110,23 @@ TenantScope = Annotated[Scope, Depends(tenant_scope)]
 
 
 SIMULATED_VIEW = "simulated"
+REPLAY_VIEW = "replay"
 
 
-def wants_simulation(
-    c: ContainerDep, view: Annotated[str | None, Query(max_length=20)] = None
-) -> bool:
-    """``?view=simulated`` on a site that offers it; anywhere else the live layers."""
-    return view == SIMULATED_VIEW and c.simulates
+def layer_view(c: ContainerDep, view: Annotated[str | None, Query(max_length=20)] = None) -> str:
+    """Which layers to serve: ``?view=simulated`` or ``?view=replay`` on a site that
+    offers them; anywhere else (or for any other value) the live layers."""
+    if c.simulates and view in (SIMULATED_VIEW, REPLAY_VIEW):
+        return view
+    return "live"
+
+
+LayerView = Annotated[str, Depends(layer_view)]
+
+
+def wants_simulation(view: LayerView) -> bool:
+    """Whether the layers are the demo's own (Simulate or Replay), not the live feeds."""
+    return view != "live"
 
 
 Simulated = Annotated[bool, Depends(wants_simulation)]
@@ -141,11 +152,19 @@ async def _caller_home(c: Container, request: Request) -> tuple[float, float] | 
     return home
 
 
-async def hazard_feed(c: ContainerDep, request: Request, simulated: Simulated) -> HazardFeed:
-    """The live layers, or the demo's made-up fire placed around the caller's home."""
-    if not simulated:
-        return c.hazards
-    return await SimulatedHazards.around(c.fire_sim, await _caller_home(c, request))
+async def hazard_feed(
+    c: ContainerDep,
+    request: Request,
+    view: LayerView,
+    step: Annotated[int, Query(ge=0, le=LAST_STEP)] = 0,
+) -> HazardFeed:
+    """The live layers; on a demo, the made-up fire placed around the caller's home,
+    or one ``step`` of the Old Trails replay."""
+    if view == REPLAY_VIEW:
+        return ReplayHazards(step)
+    if view == SIMULATED_VIEW:
+        return await SimulatedHazards.around(c.fire_sim, await _caller_home(c, request))
+    return c.hazards
 
 
 Hazards = Annotated[HazardFeed, Depends(hazard_feed)]

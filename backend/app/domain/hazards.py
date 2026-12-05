@@ -58,6 +58,7 @@ class MapDataService:
             notice=getattr(self.hazards, "notice", None),
             notice_key=getattr(self.hazards, "notice_key", None),
             simulation=getattr(self.hazards, "simulation", None),
+            replay=getattr(self.hazards, "replay", None),
         )
 
 

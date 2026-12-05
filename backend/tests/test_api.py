@@ -228,7 +228,7 @@ async def test_signed_out_visitors_browse_the_public_map(demo_app):
         # Public data only: the layers and alerts, nothing about a group or a person.
         md = (await c.get("/api/v1/map-data")).json()
         layers = {"evacZones", "firePerimeters", "fireLocations"}
-        assert set(md) == layers | {"fetchedAt", "errors", "notice", "simulation"}
+        assert set(md) == layers | {"fetchedAt", "errors", "notice", "simulation", "replay"}
         assert md["evacZones"]["features"][0]["properties"]["__level"] == 3
         al = (await c.get("/api/v1/alerts", params={"lat": 47.6, "lng": -117.4})).json()
         assert set(al) == {"geojson", "alerts"}

@@ -13,7 +13,7 @@ describe("landmarkStatuses", () => {
         })
     );
     vi.stubGlobal("fetch", hang);
-    await expect(landmarkStatuses("live", 20)).rejects.toBeDefined();
+    await expect(landmarkStatuses("live", 0, 20)).rejects.toBeDefined();
     expect(hang).toHaveBeenCalledOnce();
   });
 
@@ -34,6 +34,20 @@ describe("the Simulate view", () => {
     await landmarkStatuses("simulated");
     await landmarkStatuses();
     expect(fetch.mock.calls[0][0]).toBe("/api/v1/landmarks/status?view=simulated");
+    expect(fetch.mock.calls[1][0]).toBe("/api/v1/landmarks/status");
+  });
+});
+
+describe("the Replay view", () => {
+  it("asks for the replay's step", async () => {
+    const body = { statuses: {}, home: { has: false } };
+    const fetch = vi.fn().mockImplementation(
+      async () => new Response(JSON.stringify(body), { status: 200 })
+    );
+    vi.stubGlobal("fetch", fetch);
+    await landmarkStatuses("replay", 3);
+    await landmarkStatuses("live", 3);
+    expect(fetch.mock.calls[0][0]).toBe("/api/v1/landmarks/status?view=replay&step=3");
     expect(fetch.mock.calls[1][0]).toBe("/api/v1/landmarks/status");
   });
 });

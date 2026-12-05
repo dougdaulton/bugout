@@ -15,6 +15,9 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "bugout.demo.replay_notice"
+msgstr "Demo: replay of the August 2026 fire using historical data, not a live alert"
+
 msgid "bugout.demo.scenario_notice"
 msgstr "Demo: simulated fire, not a live alert"
 
