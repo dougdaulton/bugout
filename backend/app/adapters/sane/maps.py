@@ -17,8 +17,8 @@ What the plugin doesn't do, Bugout does here (see docs/SANE.md):
   current.
 
 Layers live in the plugin's process-wide registry. :func:`register_layers`
-replaces Bugout's layers (the last call wins), so the demo can swap in its
-made-up fire.
+replaces Bugout's layers (the last call wins). The demo's made-up fire is not
+a layer here: it is placed per visitor (``domain/simulation.py``).
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ from sane_plugin_maps import (
     ArcGISSource,
     FeatureIndex,
     GeoJSONUrlSource,
-    InlineSource,
     LayerDefinition,
     LayerKind,
     LegendEntry,
@@ -57,7 +56,6 @@ from ...domain.catalog import (
     SOURCES,
     BBox,
 )
-from ...domain.demo import demo_scenario_layers
 from ...domain.geo import annotate_evac, annotate_evac_properties
 from ...domain.models import FeatureCollection, LngLat
 
@@ -91,9 +89,8 @@ def bbox_query_url(layer_url: str, bbox: BBox) -> str:
     return f"{layer_url.rstrip('/')}/query?{urlencode(params)}"
 
 
-def bugout_layers(*, scenario: bool = False, refresh_seconds: int = 60) -> list[LayerDefinition]:
-    """Bugout's three layers: live feeds, or the demo's made-up fire (``scenario``)."""
-    fake = demo_scenario_layers() if scenario else None
+def bugout_layers(*, refresh_seconds: int = 60) -> list[LayerDefinition]:
+    """Bugout's three layers, on the live feeds."""
     refresh = max(1, refresh_seconds)
     evac_colors = {str(level): color for level, color in EVAC_LEVEL_COLORS.items()}
     return [
@@ -102,9 +99,7 @@ def bugout_layers(*, scenario: bool = False, refresh_seconds: int = 60) -> list[
             name="Evacuation zones",
             description="Official SREC evacuation areas; published only while an order is active.",
             kind=LayerKind.FILL,
-            source=(
-                InlineSource(fake["evacZones"]) if fake else ArcGISSource(SOURCES["evac_zones"])
-            ),
+            source=ArcGISSource(SOURCES["evac_zones"]),
             # Coloured by the level Bugout reads from each zone (geo.normalize_level).
             style=StyleHints(
                 color=EVAC_NO_LEVEL_COLOR,
@@ -124,11 +119,7 @@ def bugout_layers(*, scenario: bool = False, refresh_seconds: int = 60) -> list[
             name="Fire perimeters",
             description="NIFC WFIGS current interagency fire perimeters.",
             kind=LayerKind.FILL,
-            source=(
-                InlineSource(fake["firePerimeters"])
-                if fake
-                else GeoJSONUrlSource(bbox_query_url(SOURCES["fire_perimeters"], BBOX))
-            ),
+            source=GeoJSONUrlSource(bbox_query_url(SOURCES["fire_perimeters"], BBOX)),
             style=StyleHints(color=FIRE_PERIMETER_COLOR, opacity=0.25, line_width=2.0),
             legend=[LegendEntry("Fire perimeter", FIRE_PERIMETER_COLOR)],
             refresh_seconds=refresh,
@@ -138,11 +129,7 @@ def bugout_layers(*, scenario: bool = False, refresh_seconds: int = 60) -> list[
             name="Fire locations",
             description="NIFC WFIGS current incident locations.",
             kind=LayerKind.CIRCLE,
-            source=(
-                InlineSource(fake["fireLocations"])
-                if fake
-                else GeoJSONUrlSource(bbox_query_url(SOURCES["fire_locations"], BBOX))
-            ),
+            source=GeoJSONUrlSource(bbox_query_url(SOURCES["fire_locations"], BBOX)),
             style=StyleHints(color=FIRE_LOCATION_COLOR, opacity=0.9, circle_radius=6.0),
             legend=[LegendEntry("Fire location", FIRE_LOCATION_COLOR)],
             refresh_seconds=refresh,

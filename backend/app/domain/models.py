@@ -183,3 +183,6 @@ class MapData:
     # English text, and the key of its string for other languages.
     notice: str | None = None
     notice_key: str | None = None
+    # The demo's Simulate view: where the made-up fire was placed (``anchor``,
+    # [lng, lat]) and the fixed place's name when it isn't the visitor's home.
+    simulation: dict[str, Any] | None = None

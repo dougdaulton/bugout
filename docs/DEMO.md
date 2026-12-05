@@ -47,10 +47,18 @@ the screens.
 - **Production guard (Sane's):** the demo runs with `ENV=production`, and the
   reset deletes rows, so it also needs `DEMO_ALLOW_PRODUCTION_RESET=true`.
   `compose.demo.yml` sets it for the demo's containers; nothing else may.
-- **Hazards:** the live fire and evacuation layers are replaced by a made-up
-  "Demo Ridge Fire" with Level 1, 2 and 3 zones east of Spokane, so the colors,
-  banners and route check have something to show. The map labels it DEMO.
-  Set `DEMO_SCENARIO=0` to show the live layers instead. Weather alerts stay live.
+- **Hazards:** the map opens on the live fire and evacuation layers. A thin
+  strip above the alert banner says so, and its **Simulate a fire** button
+  swaps in a made-up "Demo Ridge Fire" with Level 1, 2 and 3 zones, so the
+  colors, banners and route check have something to show. The fire is placed
+  around the visitor's own first home: Level 3 between it and the fire to the
+  west, the home in Level 2, Level 1 to the east. Signed out, or with no home,
+  it is placed around a fixed public place (the Safeway on Indian Trail Road in
+  north Spokane). The strip then reads "Demo: simulated fire, not a live
+  alert", and the place statuses and route check use the same fire
+  (`?view=simulated` on `/map-data`, `/landmarks/status` and `/route-danger`).
+  Production ignores that view. Set `DEMO_SCENARIO=0` to hide the button.
+  Weather alerts stay live.
 
 ## demo.bugout.report
 

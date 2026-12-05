@@ -395,7 +395,6 @@
       },
       "welcome": "👋 Te damos la bienvenida a <b>Bugout</b>: marca tu casa para ver si está en riesgo.",
       "setHome": "Marcar casa →",
-      "demoNotice": "DEMO · {notice}",
       "placing": "Toca el mapa para colocar el nuevo punto…",
       "hidePanel": "Ocultar panel",
       "disclaimer": "Ayuda para planificar, <b>no</b> una alerta oficial. Para tu seguridad, confía en Alert Spokane / CodeRed y Watch Duty.",
@@ -495,7 +494,6 @@
         "delete": "no se pudo eliminar: {message}",
         "route": "no se pudo comprobar la ruta: {message}"
       },
-      "demoLabel": "DEMO",
       "demoReset": "Los datos se restablecen {every}",
       "guest": {
         "banner": "👀 Estás viendo el mapa en vivo como invitado. Inicia sesión para añadir tu casa y ver si está en riesgo.",
@@ -503,6 +501,14 @@
         "signIn": "Iniciar sesión o crear una cuenta",
         "placesIntro": "Inicia sesión o crea una cuenta para guardar tu casa, tus puntos de encuentro y a tus personas, ver en qué zona de evacuación está cada uno y comprobar si tu ruta de salida es segura.",
         "notMember": "Esta cuenta aún no está en la lista de invitados de este Bugout. Pide una invitación a su propietario para guardar tus propios lugares."
+      },
+      "demo": {
+        "live": "Sitio de demostración: datos en vivo",
+        "simulated": "Demostración: incendio simulado, no es una alerta real",
+        "simulate": "Simular un incendio",
+        "backToLive": "Volver a los datos en vivo",
+        "placeTitle": "{place}, donde empieza el incendio simulado",
+        "placePopup": "El incendio simulado se sitúa alrededor de aquí. Marca tu casa para situarlo alrededor de la tuya."
       }
     },
     "signIn": {

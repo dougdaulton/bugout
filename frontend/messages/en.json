@@ -391,7 +391,6 @@
       },
       "welcome": "👋 Welcome to <b>Bugout</b> — set your home to see if it's at risk.",
       "setHome": "Set home →",
-      "demoNotice": "DEMO · {notice}",
       "placing": "Tap the map to drop the new landmark…",
       "hidePanel": "Hide panel",
       "disclaimer": "Planning aid — <b>not</b> an official alert. Trust Alert Spokane / CodeRed & Watch Duty for life-safety.",
@@ -491,7 +490,6 @@
         "delete": "delete failed: {message}",
         "route": "route check failed: {message}"
       },
-      "demoLabel": "DEMO",
       "demoReset": "Data resets {every}",
       "guest": {
         "banner": "👀 You're browsing the live map as a guest. Sign in to add your home and see if it's at risk.",
@@ -499,6 +497,14 @@
         "signIn": "Sign in or create an account",
         "placesIntro": "Sign in or create an account to save your home, rally points and people, see which evacuation zone each one is in, and check whether your way out is safe.",
         "notMember": "This account isn't on this Bugout's invite list yet. Ask its owner for an invite to save your own places."
+      },
+      "demo": {
+        "live": "Demo site: live data",
+        "simulated": "Demo: simulated fire, not a live alert",
+        "simulate": "Simulate a fire",
+        "backToLive": "Back to live data",
+        "placeTitle": "{place}, where the simulated fire starts",
+        "placePopup": "The simulated fire is placed around here. Set your home to place it around yours."
       }
     },
     "signIn": {

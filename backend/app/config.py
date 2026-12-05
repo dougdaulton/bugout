@@ -42,8 +42,8 @@ class Settings(BaseSettings):
     openrouteservice_url: str = OPENROUTESERVICE_URL
 
     demo: bool = False
-    # In demo mode, show a made-up fire instead of the live feeds (which are empty
-    # outside an active order). Set DEMO_SCENARIO=0 to show live data in a demo.
+    # In demo mode, offer a Simulate button that swaps the live feeds (empty
+    # outside an active order) for a made-up fire. DEMO_SCENARIO=0 hides it.
     demo_scenario: bool = True
 
     # Tenancy. Standalone Bugout is one group (a row in sane.tenants, found or

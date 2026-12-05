@@ -180,8 +180,8 @@ Then in a browser:
 
 - **The demo loads:** <https://demo.bugout.report> shows the sign-in page,
   with "reset every 6 hours" under the button. **Enter as Admin** shows the
-  map with the made-up "Demo Ridge Fire", labelled DEMO, and the home banner
-  at Level 2.
+  live map under a "Demo site: live data" strip; **Simulate a fire** in that
+  strip shows the made-up "Demo Ridge Fire" and the home banner at Level 2.
 - **The demo resets itself:** `demo logs worker` shows `jobs.worker_starting`
   with `sane:demo_reset` among its tasks, and after the next 6-hour mark (UTC)
   a `demo.reset_done` line. To check at once:

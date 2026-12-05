@@ -17,7 +17,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 msgid "bugout.demo.scenario_notice"
-msgstr "Incendio simulado para la demostración. No es real: las zonas y el incendio son inventados."
+msgstr "Demostración: incendio simulado, no es una alerta real"
 
 msgid "bugout.error.address_lookup_failed"
 msgstr "No se pudo buscar la dirección: {detail}"

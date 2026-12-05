@@ -80,7 +80,7 @@ for (const theme of THEMES) {
       await page.goto("/map");
       await expect(page.getByRole("region", { name: /Map of evacuation zones/ })).toBeVisible();
       await expect(page.getByRole("link", { name: "Sign in or create an account" })).toBeVisible();
-      await expect(page.getByRole("note")).toContainText("DEMO", { timeout: 20_000 });
+      await expect(page.getByRole("note")).toContainText("Demo", { timeout: 20_000 });
       await expectNoViolations(page, testInfo, `map-guest-${theme}`);
     });
 
@@ -113,6 +113,8 @@ for (const theme of THEMES) {
     });
 
     test("map, with the demo fire", async ({ page }, testInfo) => {
+      // The map opens on live data; the made-up fire is one press away.
+      await page.getByRole("button", { name: "Simulate a fire" }).click();
       const banner = page.getByRole("status").filter({ hasText: "HOME" });
       await expect(banner).toContainText("LEVEL 2", { timeout: 20_000 });
       await expectNoViolations(page, testInfo, `map-${theme}`);

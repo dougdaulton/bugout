@@ -35,3 +35,8 @@ body {
   width: 100%;
   background: #e9eef2;
 }
+
+/* A demo site's strip sits above the map's top edge: keep the controls below it. */
+.ft-demo-strip .leaflet-top {
+  top: 2rem;
+}
