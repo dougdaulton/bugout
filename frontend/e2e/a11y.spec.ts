@@ -113,6 +113,8 @@ for (const theme of THEMES) {
     });
 
     test("map, with the demo fire", async ({ page }, testInfo) => {
+      // The map opens on live data; the made-up fire is one press away.
+      await page.getByRole("button", { name: "Simulate a fire" }).click();
       const banner = page.getByRole("status").filter({ hasText: "HOME" });
       await expect(banner).toContainText("LEVEL 2", { timeout: 20_000 });
       await expectNoViolations(page, testInfo, `map-${theme}`);
