@@ -54,10 +54,10 @@ the screens.
 
 ## demo.bugout.report
 
-The hosted demo runs on Rivendell from the same GHCR images as production, with
+The hosted demo runs on the same server as production, from the same GHCR images, with
 its own sane-core keys (`SECRET_KEY`, `CONNECTIONS_MASTER_KEY`), not
 production's. The exact steps are
-in [`deploy/README.md`](deploy/README.md), step 8. While Rivendell runs Traefik
+in [`deploy/README.md`](deploy/README.md), step 8. While the server runs Traefik
 the demo uses `compose.demo-traefik.yml`; once it moves to the shared Caddy,
 `compose.demo-edge.yml` takes its place.
 
