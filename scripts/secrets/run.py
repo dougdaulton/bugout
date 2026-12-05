@@ -12,9 +12,8 @@ says where values come from:
 Each provider is one module in providers/ with a `prepare` function. To add a
 password manager, add a module there; nothing else changes.
 
-Template lines can carry hints in a trailing comment:
+Template lines can carry a hint in a trailing comment:
     RESEND_API_KEY=   # optional
-    AUTH_GOOGLE_ID=   # op: google-oauth/username
 
 Precedence, highest first: the calling environment, then .env, then the
 template's own default (for the settings below only).
@@ -42,7 +41,6 @@ class Entry:
     key: str
     value: str = ""
     optional: bool = False
-    op_hint: str = ""  # "<item suffix>/<field>" for the 1Password provider
     hints: list[str] = field(default_factory=list)
 
 
@@ -72,8 +70,6 @@ def parse(path: Path) -> list[Entry]:
             hint = hint.strip()
             if hint == "optional":
                 e.optional = True
-            elif hint.startswith("op:"):
-                e.op_hint = hint[3:].strip()
             if hint:
                 e.hints.append(hint)
         entries.append(e)

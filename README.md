@@ -158,9 +158,9 @@ it to `.env` (git-ignored) and set its `SECRETS_PROVIDER` switch:
 
 - `env`: write the values into `.env`.
 - `1password`: leave them empty; each one is fetched from 1Password when the app
-  starts (item `bugout-<APP_ENV>-<name>`, field `credential`, unless the template
-  line names another). Set `OP_VAULT` to the vault's ID. Bugout's own deployments
-  use this.
+  starts, from one item per environment (`bugout-<APP_ENV>`, such as
+  `bugout-prod`) whose fields are labelled with the keys' names. Set `OP_VAULT`
+  to the vault's ID. Bugout's own deployments use this.
 
 `scripts/with-secrets.sh <command>` runs any command that way; `dev.sh` and the
 deploy steps use it. Providers live in `scripts/secrets/providers/`, one module
