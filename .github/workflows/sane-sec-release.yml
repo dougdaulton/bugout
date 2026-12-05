@@ -1,5 +1,5 @@
 # Vendored from tortu-ai/sane, .github/workflows/sec-release.yml
-# at tag core/v1.1.0a2 (commit 9e861f26d492bfc54f3bbfd71a7982a0d41c9176).
+# at tag core/v1.1.0a2 (commit fd2fadaa5f23f6b103c28e11e33874a200be6fa5).
 #
 # tortu-ai/sane is private and owned by another account, and GitHub lets a
 # workflow call a reusable workflow in a private repo only from a repo with
