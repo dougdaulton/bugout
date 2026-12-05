@@ -25,7 +25,7 @@ test("signed-out visitors browse the map without an account", async ({ page }) =
   await page.getByRole("button", { name: "Simulate a fire" }).click();
   await expect(page.getByRole("note")).toContainText("simulated fire, not a live alert");
   // No home to place it around: it is placed around the fixed public place.
-  await expect(page.locator('[title="Safeway, where the simulated fire starts"]')).toBeVisible({
+  await expect(page.locator('[title="Safeway: the simulated fire is placed around here"]')).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByText(/not an official alert/)).toBeVisible();

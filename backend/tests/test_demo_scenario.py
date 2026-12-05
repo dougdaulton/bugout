@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from sane_core.demo import seed_demo
 from sane_plugin_maps import InlineSource, get_layer
@@ -11,6 +13,7 @@ from app.api.container import Container
 from app.config import Settings
 from app.domain.catalog import ZONES
 from app.domain.demo import DEMO_SCENARIO_NOTICE, DEMO_USERS, SIM_PLACE, SIM_PLACE_NAME
+from app.domain.firesim import FireSimulator
 from app.domain.geo import status_for_point
 from app.domain.hazards import MapDataService
 from app.domain.models import Landmark
@@ -20,6 +23,12 @@ from .conftest import load_demo_seeders
 from .test_api import build, client, demo_login
 
 pytestmark = pytest.mark.anyio
+
+FLAT = FireSimulator()
+
+
+async def _fire(home=None) -> SimulatedHazards:
+    return await SimulatedHazards.around(FLAT, home)
 
 
 def _admin_place(name: str) -> tuple[float, float]:
@@ -31,7 +40,7 @@ def _admin_place(name: str) -> tuple[float, float]:
 
 async def test_the_fire_puts_the_home_in_level_2_and_the_rally_point_outside():
     home = _admin_place("Home")
-    evac = await SimulatedHazards(home).evac_zones()
+    evac = await (await _fire(home)).evac_zones()
     at_home = status_for_point(*home, evac)
     rally = status_for_point(*_admin_place("Family rally point"), evac)
     assert at_home.status == "l2" and "fictional" in (at_home.zone_name or "")
@@ -40,23 +49,26 @@ async def test_the_fire_puts_the_home_in_level_2_and_the_rally_point_outside():
 
 @pytest.mark.parametrize("home", [(-117.4882, 47.7397), (-80.19, 25.77), (151.2, -33.87)])
 async def test_the_fire_follows_the_home_anywhere(home):
-    feed = SimulatedHazards(home)
+    feed = await _fire(home)
     evac = await feed.evac_zones()
     assert status_for_point(*home, evac).status == "l2"
     # Level 3 lies west, between the home and the fire.
     west = (home[0] - 0.03, home[1])
     assert status_for_point(*west, evac).status == "l3"
-    assert feed.simulation == {"anchor": list(home), "place": None}
+    # Level 1 lies downwind, to the east, and then nothing.
+    east = (home[0] + 0.03 / max(math.cos(math.radians(home[1])), 0.17), home[1])
+    assert status_for_point(*east, evac).status == "l1"
+    assert feed.simulation == {"anchor": list(home), "place": None, "terrain": False}
 
 
 async def test_without_a_home_the_fire_is_placed_around_the_fixed_place():
-    feed = SimulatedHazards(None)
+    feed = await _fire(None)
     assert status_for_point(*SIM_PLACE, await feed.evac_zones()).status == "l2"
-    assert feed.simulation == {"anchor": list(SIM_PLACE), "place": SIM_PLACE_NAME}
+    assert feed.simulation == {"anchor": list(SIM_PLACE), "place": SIM_PLACE_NAME, "terrain": False}
 
 
 async def test_the_simulation_is_labelled_as_not_real():
-    snap = await MapDataService(SimulatedHazards()).snapshot()
+    snap = await MapDataService(await _fire()).snapshot()
     assert snap.notice and "not a live alert" in snap.notice
     names = [f["properties"]["__name"] for f in snap.evac_zones["features"]]
     assert names and all("fictional" in n for n in names)
@@ -125,7 +137,11 @@ async def test_simulate_places_the_fire_around_the_callers_home(sim_app):
 
         signed_out = (await c.get("/api/v1/map-data?view=simulated")).json()
         assert signed_out["notice"] == DEMO_SCENARIO_NOTICE
-        assert signed_out["simulation"] == {"anchor": list(SIM_PLACE), "place": SIM_PLACE_NAME}
+        assert signed_out["simulation"] == {
+            "anchor": list(SIM_PLACE),
+            "place": SIM_PLACE_NAME,
+            "terrain": False,
+        }
 
         await demo_login(c)
         home = _admin_place("Home")

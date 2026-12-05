@@ -503,8 +503,9 @@
         "simulated": "Demo: simulated fire, not a live alert",
         "simulate": "Simulate a fire",
         "backToLive": "Back to live data",
-        "placeTitle": "{place}, where the simulated fire starts",
-        "placePopup": "The simulated fire is placed around here. Set your home to place it around yours."
+        "placeTitle": "{place}: the simulated fire is placed around here",
+        "placePopup": "The simulated fire is placed around here. Set your home to place it around yours.",
+        "terrainCredit": "Terrain for the simulated fire: USGS 3DEP, SRTM and GMTED2010 via AWS Terrain Tiles"
       }
     },
     "signIn": {

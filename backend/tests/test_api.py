@@ -29,6 +29,8 @@ pytestmark = pytest.mark.anyio
 
 
 def make_settings(url: str, **kw) -> Settings:
+    # No terrain downloads in tests: the simulated fire burns on flat ground.
+    kw.setdefault("demo_terrain", False)
     return Settings(_env_file=None, database_url=url, feed_cache_seconds=0, **kw)
 
 

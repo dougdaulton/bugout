@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # In demo mode, offer a Simulate button that swaps the live feeds (empty
     # outside an active order) for a made-up fire. DEMO_SCENARIO=0 hides it.
     demo_scenario: bool = True
+    # The made-up fire runs faster uphill, on heights from the free AWS Terrain
+    # Tiles (downloaded as needed, cached in memory). DEMO_TERRAIN=0: flat ground.
+    demo_terrain: bool = True
 
     # Tenancy. Standalone Bugout is one group (a row in sane.tenants, found or
     # made by its slug) and one persona inside it. Its members are Sane users
@@ -88,7 +91,7 @@ class Settings(BaseSettings):
         rate_limit("bugout.settings", v)
         return v
 
-    @field_validator("demo", "demo_scenario", mode="before")
+    @field_validator("demo", "demo_scenario", "demo_terrain", mode="before")
     @classmethod
     def _flag(cls, v: object) -> bool:
         return str(v).strip().lower() in ("1", "true", "yes")
