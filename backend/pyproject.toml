@@ -3,6 +3,7 @@ name = "bugout"
 version = "0.2.0"
 description = "Bugout backend: wildfire + evacuation-zone planning API (Python core, FastAPI adapter)."
 readme = "README.md"
+license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # The substrate pin. Bump it together with the tag in [tool.uv.sources]

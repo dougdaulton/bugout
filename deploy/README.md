@@ -1,4 +1,4 @@
-# Deploying Bugout to Rivendell
+# Deploying Bugout
 
 Bugout deploys by hand until anyone besides Doug uses it (Sane App Dev
 Standard, section 8). These are the same steps the shared deploy workflow will
@@ -12,7 +12,7 @@ commit's SHA. The droplet pulls them; it doesn't build.
   backend, and rebuilds the demo.
 - **Every deploy after that:** [Each deploy](#each-deploy).
 
-All commands run on Rivendell. Rivendell still runs Traefik, so every command
+All commands run on the server (the droplet). It still runs Traefik, so every command
 below includes `compose.traefik.yml` (production) or `compose.demo-traefik.yml`
 (demo). When it moves to the shared Caddy, drop those files and use
 `compose.demo-edge.yml` for the demo.
@@ -28,16 +28,16 @@ at it first.
 docker ps --format '{{.Names}}\t{{.Label "com.docker.compose.project"}}\t{{.Status}}'
 ```
 
-In June the production stack was project `ft` (`ft-web-1`, `ft-db-1`,
-`ft-backup-1`) and the demo was project `bugout-demo` (`bugout-demo-web-1`,
-`bugout-demo-db-1`). Use whatever names you see; the steps below say
-`ft-db-1` and so on.
+The old production stack had three containers (web, database and backup), and
+the demo was project `bugout-demo` (`bugout-demo-web-1`, `bugout-demo-db-1`).
+Use the names you see; the steps below say `<old-web>`, `<old-db>` and
+`<old-backup>`.
 
 Note the old database's role, database name and volume:
 
 ```bash
-docker exec ft-db-1 printenv POSTGRES_USER POSTGRES_DB
-docker inspect ft-db-1 --format '{{range .Mounts}}{{.Name}}{{end}}'
+docker exec <old-db> printenv POSTGRES_USER POSTGRES_DB
+docker inspect <old-db> --format '{{range .Mounts}}{{.Name}}{{end}}'
 ```
 
 The old default was `firetracker` for both, unless its `.env` changed them. Also
@@ -46,7 +46,7 @@ note the old `SITE_ADDRESS` from that stack's `.env`, if it isn't `bugout.report
 ### 2. Back up the database
 
 ```bash
-docker exec ft-db-1 sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+docker exec <old-db> sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' \
   | gzip > ~/bugout-pre-cutover-$(date +%F).sql.gz
 ls -l ~/bugout-pre-cutover-*.sql.gz   # should be more than a few hundred bytes
 ```
@@ -87,7 +87,7 @@ ID>` (from `op vault list`), and leave every key empty. Each is fetched from
   the Connection in the database (encrypted with `CONNECTIONS_MASTER_KEY`),
   and rotating it means replacing it at `/admin` (Service keys), not editing
   the 1Password item. Keep the item as the seed for a fresh database.
-- Rivendell needs the `op` CLI and a read-only service account token in
+- The server needs the `op` CLI and a read-only service account token in
   `OP_SERVICE_ACCOUNT_TOKEN` (root-owned, mode 600, outside the repo).
 
 Without 1Password, keep `SECRETS_PROVIDER=env` and write the values into `.env`
@@ -192,14 +192,14 @@ Then in a browser:
 - **Backups run:** `ls deploy/backups` shows a `bugout-*.sql.gz` within a minute.
 
 When all of that is fine, remove the old containers:
-`docker rm ft-web-1 ft-backup-1 ft-db-1`. Keep the old volume and the step 2
+`docker rm <old-web> <old-backup> <old-db>`. Keep the old volume and the step 2
 dump for a while.
 
 ### Rollback (cutover)
 
 ```bash
 prod down                                    # no -v: keeps bugout_pgdata
-docker start ft-db-1 ft-web-1 ft-backup-1
+docker start <old-db> <old-web> <old-backup>
 ```
 
 The old volume was never touched, so the old app comes back as it was. Changes
