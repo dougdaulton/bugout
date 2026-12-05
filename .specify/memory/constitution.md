@@ -1,4 +1,29 @@
 <!--
+SYNC IMPACT REPORT (2026-12-05 — catch up with canon v3.0.0 and the current gates)
+=========================================================================
+Version change: 3.0.0 (RATIFIED) -> 3.0.1 (PATCH; the owner approved on 2026-12-05)
+Rationale: two parts of this document were out of date. The inheritance text still named
+canon v2.5.0, though the definition has pinned v3.0.0 since 2026-07-19. Principle VI still
+described the old Next.js-only gates (a TypeScript type-check and `db:push` migrations),
+though Bugout's logic now lives in a Python backend with Alembic migrations. No principle's
+meaning changes: Principle VI now names the gates the Development Workflow section already
+lists.
+
+Modified sections:
+  - Inheritance & Upstream Canon: canon v2.5.0 -> v3.0.0. Canon principle numbers in this
+    document are the former P-numbers, which canon v3.0.0's concordance resolves to its
+    §<chapter>.<n> numbers (the former-P aliases are permanent).
+  - Principle VI: the gates are the CI gates (backend and screens), migrations go through
+    Alembic, additive and idempotent where they touch existing rows.
+  - Footer: version 3.0.1; inherits canon v3.0.0.
+
+Dependent files updated in the same change:
+  - ✅ charter/bugout-constitution.md — pointer cites derived_from v3.0.0.
+  - ✅ charter/bugout-definition.yaml — header comments only (no variable changes).
+  - ✅ CLAUDE.md — governance paragraph cites constitution 3.0.1.
+
+--------------------------------------------------------------------------------------
+
 SYNC IMPACT REPORT (2026-12-03 — open sign-up with a proved email)
 =========================================================================
 Version change: 2.0.0 (RATIFIED) -> 3.0.0 (owner decision; ratified when this PR merges)
@@ -163,20 +188,25 @@ Follow-up TODOs:
 ## Inheritance & Upstream Canon
 
 This constitution is Bugout's **charter** — a downstream **instance** of the **Tortu Root
-Constitution v2.5.0 (RATIFIED)**, `tortu-brain/core/core-constitution.md` (99 principles;
+Constitution v3.0.0 (RATIFIED)**, `tortu-brain/core/core-constitution.md` (its principles;
 local checkout `~/AOF/work/projects/tortu-tools/tortu-brain`) — and its Core companion docs
 (`core-stack-frontend.md`, `core-compliance.md`, `core-release-certification.md`,
 `core-session-handoff.md`, `core-basis.md`, `core-blacklist.yaml`, `core-memory.md`,
-`core-method.md`, `core-observability.md`). **All 99 principles and the Core docs are
+`core-method.md`, `core-observability.md`). **All its principles and the Core docs are
 inherited by default.** They are firm defaults, not rigid mandates: where Bugout deviates or
 defers, it does so **explicitly and on the record** here or in an ADR — never by silent
 omission (canon Governance clause + Principles 36, 45). Charters are instances, never forks.
 
 **Authority Clause.** For all machine-actionable project variables,
 `charter/bugout-definition.yaml` — instantiating the root schema `core-definition.yaml` v2.0
-and pinning the canon via `derived_from: v2.5.0`, with `owner_agent: bugout` (Principle 98) —
+and pinning the canon via `derived_from: v3.0.0`, with `owner_agent: bugout` (Principle 98) —
 is the authoritative and sacrosanct source (Principle 36). This document is narrative and
 defers to it: it states no variable values, and the definition contains no narrative.
+
+**Principle numbers.** Canon v3.0.0 renumbered its principles to the §<chapter>.<n>
+scheme. The canon numbers in this document are the former P-numbers; canon v3.0.0's
+concordance (`core/core-constitution-concordance.yaml`) resolves each one, and the
+former-P aliases are permanent.
 
 The Core Principles below are Bugout's **project-specific** constraints layered on the canon.
 Everything else in the canon applies by inheritance without being restated: docs-before-code
@@ -257,10 +287,12 @@ a hole in prod.
 
 ### VI. Ship Vertically, Gate Every Feature
 
-Work ships one vertical feature at a time, each verified before it lands: TypeScript type-check
-and a production build MUST be green, user-facing surfaces pass the design-review gate, and the
-change carries no placeholders at the release gate (canon 52). Data migrations are additive and
-idempotent where they touch existing rows (e.g. `landmarks.shared` added via `db:push`).
+Work ships one vertical feature at a time, each verified before it lands: the CI gates MUST be
+green (for the backend, ruff, pytest with `alembic check` and the geospatial eval; for the
+screens, `tsc --noEmit`, ESLint, the unit and smoke tests and a production `next build`; see
+Development Workflow & Quality Gates), user-facing surfaces pass the design-review gate, and the
+change carries no placeholders at the release gate (canon 52). Schema changes go through Alembic
+migrations, which are additive and idempotent where they touch existing rows.
 (Canon 35–38 spec-first delivery, 52 complete-artifacts, 88 design-review, 90 automated
 verification.)
 
@@ -364,7 +396,7 @@ compliant; `/speckit.plan` runs the Constitution Check gate; `/speckit.analyze` 
 **Runtime development guidance:** see `CLAUDE.md` (repo root) and `~/.claude/CLAUDE.md` +
 `~/.claude/rules/*.md` for the global house rules this charter extends rather than replaces.
 
-**Version**: 3.0.0 (RATIFIED on merge) | **Ratified**: 2026-07-05 (owner, decisions bugout/1)
-| **Last Amended**: 2026-12-03 (Principle IV: open sign-up with a proved email)
-| **Inherits**: tortu-brain core-constitution v2.5.0 (RATIFIED), pinned via
+**Version**: 3.0.1 (RATIFIED on merge) | **Ratified**: 2026-07-05 (owner, decisions bugout/1)
+| **Last Amended**: 2026-12-05 (canon v3.0.0 text and Principle VI's gates brought up to date)
+| **Inherits**: tortu-brain core-constitution v3.0.0 (RATIFIED), pinned via
 `charter/bugout-definition.yaml` `derived_from`
