@@ -30,7 +30,7 @@ APP_ENV=dev
 OP_VAULT=
 # a comment line
 API_KEY=
-DB_PASSWORD=   # op: db/password
+DB_PASSWORD=
 EXTRA_KEY=     # optional
 """
 
@@ -53,7 +53,6 @@ class ParseTests(Base):
         entries = {e.key: e for e in run.parse(self.root / ".env.example")}
         self.assertEqual(entries["SECRETS_APP"].value, "demoapp")
         self.assertEqual(entries["DB_PASSWORD"].value, "")
-        self.assertEqual(entries["DB_PASSWORD"].op_hint, "db/password")
         self.assertTrue(entries["EXTRA_KEY"].optional)
         self.assertFalse(entries["API_KEY"].optional)
 
@@ -89,6 +88,17 @@ class EnvProviderTests(Base):
         self.assertIn("1password", str(ctx.exception))
 
 
+def fake_item(*fields, item_id="itm1", title="demoapp-prod"):
+    """An item as `op item get --format json` prints it (values included)."""
+    out = []
+    for i, (label, section) in enumerate(fields):
+        f = {"id": f"fld{i}", "label": label, "type": "CONCEALED", "value": f"secret-{i}"}
+        if section is not None:
+            f["section"] = {"id": section, "label": section.title()}
+        out.append(f)
+    return {"id": item_id, "title": title, "fields": out}
+
+
 class OnePasswordProviderTests(Base):
     def keys(self):
         return [e for e in run.parse(self.root / ".env.example") if e.key not in run.SETTINGS]
@@ -96,29 +106,54 @@ class OnePasswordProviderTests(Base):
     def settings(self, **over):
         return {"SECRETS_APP": "demoapp", "APP_ENV": "prod", "OP_VAULT": "vaultid123", **over}
 
-    def test_references_follow_the_naming_rule(self):
-        env, cmd = onepassword.prepare(
-            self.keys(),
-            self.settings(),
-            ["app", "--flag"],
-            list_items=lambda vault: {"demoapp-prod-extra-key"},
-            which=lambda name: "/usr/bin/op",
-        )
-        self.assertEqual(cmd, ["op", "run", "--", "app", "--flag"])
-        self.assertEqual(env["API_KEY"], "op://vaultid123/demoapp-prod-api-key/credential")
-        self.assertEqual(env["DB_PASSWORD"], "op://vaultid123/demoapp-prod-db/password")
-        self.assertEqual(env["EXTRA_KEY"], "op://vaultid123/demoapp-prod-extra-key/credential")
+    def prepare(self, item, **over):
+        asked = []
 
-    def test_optional_key_skipped_when_item_is_missing(self):
-        env, _ = onepassword.prepare(
-            self.keys(),
-            self.settings(),
-            ["app"],
-            list_items=lambda vault: set(),
-            which=lambda name: "/usr/bin/op",
+        def get_item(vault, name):
+            asked.append((vault, name))
+            return item
+
+        env, cmd = onepassword.prepare(
+            self.keys(), self.settings(**over), ["app", "--flag"],
+            get_item=get_item, which=lambda name: "/usr/bin/op",
         )
+        return env, cmd, asked
+
+    def test_one_item_per_app_and_env_fields_by_label(self):
+        item = fake_item(("API_KEY", "keys"), ("DB_PASSWORD", None), ("EXTRA_KEY", "add more"))
+        env, cmd, asked = self.prepare(item)
+        self.assertEqual(asked, [("vaultid123", "demoapp-prod")])
+        self.assertEqual(cmd, ["op", "run", "--", "app", "--flag"])
+        self.assertEqual(env["API_KEY"], "op://vaultid123/itm1/keys/fld0")
+        self.assertEqual(env["DB_PASSWORD"], "op://vaultid123/itm1/fld1")
+        self.assertEqual(env["EXTRA_KEY"], "op://vaultid123/itm1/fld2")
+
+    def test_no_value_leaves_the_provider(self):
+        item = fake_item(("API_KEY", "keys"), ("DB_PASSWORD", None))
+        env, _, _ = self.prepare(item)
+        self.assertFalse(any("secret-" in v for v in env.values()))
+
+    def test_optional_key_skipped_when_field_is_missing(self):
+        env, _, _ = self.prepare(fake_item(("API_KEY", None), ("DB_PASSWORD", None)))
         self.assertNotIn("EXTRA_KEY", env)
         self.assertIn("API_KEY", env)
+
+    def test_missing_required_field_is_named(self):
+        with self.assertRaises(SystemExit) as ctx:
+            self.prepare(fake_item(("API_KEY", None)))
+        self.assertIn("DB_PASSWORD", str(ctx.exception))
+        self.assertIn("demoapp-prod", str(ctx.exception))
+
+    def test_duplicate_label_is_refused(self):
+        with self.assertRaises(SystemExit) as ctx:
+            self.prepare(fake_item(("API_KEY", "a"), ("API_KEY", "b"), ("DB_PASSWORD", None)))
+        self.assertIn("API_KEY", str(ctx.exception))
+
+    def test_app_env_picks_the_item(self):
+        _, _, asked = self.prepare(
+            fake_item(("API_KEY", None), ("DB_PASSWORD", None)), APP_ENV="demo"
+        )
+        self.assertEqual(asked, [("vaultid123", "demoapp-demo")])
 
     def test_needs_vault_and_cli(self):
         with self.assertRaises(SystemExit):
@@ -132,15 +167,24 @@ class OnePasswordProviderTests(Base):
         real = provider.prepare
 
         def offline(keys, settings, command):
-            return real(keys, settings, command, list_items=lambda v: set(), which=lambda n: "op")
+            return real(
+                keys, settings, command,
+                get_item=lambda v, n: fake_item(("DB_PASSWORD", None), title=n),
+                which=lambda n: "op",
+            )
 
         with mock.patch.object(provider, "prepare", offline), mock.patch.object(
             run, "load_provider", lambda name: provider
         ):
             env, cmd = run.build(self.root, ["app"], {})
         self.assertEqual(env["API_KEY"], "local")
-        self.assertTrue(env["DB_PASSWORD"].startswith("op://v1/demoapp-dev-db/"))
+        self.assertEqual(env["DB_PASSWORD"], "op://v1/itm1/fld0")
         self.assertEqual(cmd[:3], ["op", "run", "--"])
+
+    def test_nothing_to_fetch_runs_the_command_as_is(self):
+        env, cmd = onepassword.prepare([], self.settings(), ["app"], get_item=None,
+                                       which=lambda n: "op")
+        self.assertEqual((env, cmd), ({}, ["app"]))
 
 
 if __name__ == "__main__":

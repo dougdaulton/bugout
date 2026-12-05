@@ -295,7 +295,7 @@ envelope was copied before sane-core was a dependency (see `backend/NOTICE`).
 ## Where this differs from Sane today
 
 - **Settings names** are Bugout's (`AUTH_GOOGLE_ID`, `OWNER_EMAIL`, …), mapped
-  onto Sane's (above), so the existing `.env` and 1Password items keep working.
+  onto Sane's (above), so the existing `.env` and 1Password fields keep working.
 - **Layout:** none now. The repo is one tree at its root, laid out the way
   `sane init` lays out a Sane app (`backend/app/`, `frontend/`, `deploy/`,
   `scripts/`).
