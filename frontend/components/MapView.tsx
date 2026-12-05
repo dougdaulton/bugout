@@ -795,7 +795,7 @@ export function MapView({
               >
                 ⏭
               </button>
-              <button type="button" onClick={() => switchView("live")} className={STRIP_BUTTON}>
+              <button type="button" aria-pressed onClick={() => switchView("live")} className={STRIP_BUTTON}>
                 {t("map.demo.backToLive")}
               </button>
             </>
@@ -810,16 +810,26 @@ export function MapView({
                   .join(" · ")}
               </span>
               {canSimulate && view === "simulated" ? (
-                <button type="button" onClick={() => switchView("live")} className={STRIP_BUTTON}>
+                <button type="button" aria-pressed onClick={() => switchView("live")} className={STRIP_BUTTON}>
                   {t("map.demo.backToLive")}
                 </button>
               ) : null}
               {canSimulate && view === "live" ? (
                 <>
-                  <button type="button" onClick={() => switchView("simulated")} className={STRIP_BUTTON}>
+                  <button
+                    type="button"
+                    aria-pressed={false}
+                    onClick={() => switchView("simulated")}
+                    className={STRIP_BUTTON}
+                  >
                     {t("map.demo.simulate")}
                   </button>
-                  <button type="button" onClick={() => switchView("replay")} className={STRIP_BUTTON}>
+                  <button
+                    type="button"
+                    aria-pressed={false}
+                    onClick={() => switchView("replay")}
+                    className={STRIP_BUTTON}
+                  >
                     {t("map.demo.replay")}
                   </button>
                 </>

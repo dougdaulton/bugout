@@ -61,6 +61,21 @@ test("Simulate places the made-up fire around the demo admin's home", async ({ p
   await page.screenshot({ path: "test-results/screenshots/map-level-2.png" });
 });
 
+test("Replay plays the August 2026 fire under its own label", async ({ page }) => {
+  await enterAsAdmin(page);
+  await expect(banner(page)).not.toContainText("Checking", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Replay Aug 2026" }).click();
+  await expect(page.getByRole("note")).toContainText(
+    "replay of the August 2026 fire using historical data, not a live alert"
+  );
+  await page.getByRole("button", { name: "Pause the replay" }).click();
+  await expect(page.getByRole("button", { name: "Play the replay" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to live data" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+});
+
 test("an evacuation data outage reads as unknown, never as safe", async ({ page }) => {
   await page.route("**/api/v1/landmarks/status", (route) =>
     route.fulfill({ status: 502, contentType: "application/json", body: "{}" })
