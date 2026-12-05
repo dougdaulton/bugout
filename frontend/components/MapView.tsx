@@ -11,7 +11,7 @@ import {
   type ZoneStatus,
 } from "@/lib/firetracker/sources";
 import type { FC } from "@/lib/geojson";
-import { alertsAt, mapData } from "@/lib/api/hazards";
+import { alertsAt, mapData, type LayerView, type MapData as MapDataBody } from "@/lib/api/hazards";
 import {
   checkRouteDanger,
   createLandmark,
@@ -34,7 +34,12 @@ import { isMember, type Viewer } from "@/lib/viewer";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Leaflet = any;
 
-type MapData = { evacZones: FC; firePerimeters: FC; fireLocations: FC };
+type MapData = {
+  evacZones: FC;
+  firePerimeters: FC;
+  fireLocations: FC;
+  simulation: MapDataBody["simulation"];
+};
 
 const EMPTY_FC: FC = { type: "FeatureCollection", features: [] };
 
@@ -118,6 +123,16 @@ export function MapView({
   const geoInputRef = useRef<HTMLInputElement>(null);
 
   const [landmarks, setLandmarks] = useState<Landmark[]>(initialLandmarks);
+  // Demo sites: the live layers first; Simulate swaps in a made-up fire placed
+  // around the visitor's home (or a fixed public place). The ref is what the
+  // timers read, so a refresh never brings the other view back.
+  const canSimulate = mapLayers.simulate === true;
+  const [view, setView] = useState<LayerView>("live");
+  const viewRef = useRef<LayerView>("live");
+  const loadSeqRef = useRef(0);
+  const fitNextRef = useRef(false);
+  // The thin demo strip above the alert banner pushes the rest down.
+  const demoStrip = canSimulate || demoReset !== null;
   const [data, setData] = useState<MapData | null>(null);
   const [fetchedAt, setFetchedAt] = useState<Date | null>(null);
   const [loadingData, setLoadingData] = useState(false);
@@ -228,24 +243,54 @@ export function MapView({
   }, []);
 
   async function loadData() {
+    const seq = ++loadSeqRef.current;
+    const asked = viewRef.current;
     setLoadingData(true);
     try {
-      const json = await mapData();
+      const json = await mapData(asked);
+      // A later load (the view was switched meanwhile) wins.
+      if (seq !== loadSeqRef.current) return;
       setData({
         evacZones: json.evacZones ?? EMPTY_FC,
         firePerimeters: json.firePerimeters ?? EMPTY_FC,
         fireLocations: json.fireLocations ?? EMPTY_FC,
+        simulation: json.simulation ?? null,
       });
+      if (fitNextRef.current && asked === "simulated") {
+        fitNextRef.current = false;
+        fitToFire(json.evacZones ?? EMPTY_FC);
+      }
       setErrors((json.errors ?? []).map(layerError));
       setNotice(json.notice ?? null);
       // The server caches the feeds, so show when the data was fetched, not now.
       setFetchedAt(json.fetchedAt ? new Date(json.fetchedAt) : null);
       setNow(Date.now());
     } catch (e: any) {
-      setErrors([{ kind: "load", message: String(e.message ?? e) }]);
+      if (seq === loadSeqRef.current) setErrors([{ kind: "load", message: String(e.message ?? e) }]);
     } finally {
-      setLoadingData(false);
+      if (seq === loadSeqRef.current) setLoadingData(false);
     }
+  }
+
+  /** Bring the made-up fire's zones into view. */
+  function fitToFire(zones: FC) {
+    const L = LRef.current;
+    const map = mapRef.current;
+    if (!L || !map || !zones.features?.length) return;
+    const bounds = L.geoJSON(zones).getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+  }
+
+  /** Switch between the live layers and the simulated fire. */
+  function switchView(next: LayerView) {
+    if (next === viewRef.current) return;
+    viewRef.current = next;
+    setView(next);
+    // A route checked against the other view no longer applies.
+    setRoute(null);
+    routeLayerRef.current?.clearLayers();
+    fitNextRef.current = next === "simulated";
+    void loadData();
   }
 
   async function loadAlerts(lat: number, lng: number) {
@@ -265,7 +310,7 @@ export function MapView({
     // A guest has no places, so there is nothing to grade (and no session to ask with).
     if (!member) return;
     let alive = true;
-    landmarkStatuses()
+    landmarkStatuses(view)
       .then((r) => {
         if (!alive) return;
         setGraded(r);
@@ -278,7 +323,7 @@ export function MapView({
     return () => {
       alive = false;
     };
-  }, [member, landmarks, data]);
+  }, [member, landmarks, data, view]);
 
   const statuses = useMemo(
     () => graded?.statuses ?? ({} as LandmarkStatuses["statuses"]),
@@ -312,6 +357,24 @@ export function MapView({
 
     const fire = fireLayerRef.current;
     fire.clearLayers();
+    // The Simulate view without a home of theirs: mark the public place the
+    // made-up fire is placed around.
+    const sim = data.simulation;
+    if (sim?.place) {
+      const [lng, lat] = sim.anchor;
+      L.marker([lat, lng], {
+        title: t("map.demo.placeTitle", { place: sim.place }),
+        alt: sim.place,
+        icon: L.divIcon({
+          className: "",
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+          html: `<div style="background:#374151;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)">📍</div>`,
+        }),
+      })
+        .bindPopup(`<b>${esc(sim.place)}</b><br>${esc(t("map.demo.placePopup"))}`)
+        .addTo(fire);
+    }
     if (overlays.fire) {
       L.geoJSON(data.firePerimeters, {
         style: (f: any) => pathOptions(perimeterLayer, f?.properties),
@@ -454,7 +517,7 @@ export function MapView({
     setRouteBusy(true);
     setRoute(null);
     try {
-      const r = await checkRouteDanger(routeFrom, routeTo);
+      const r = await checkRouteDanger(routeFrom, routeTo, viewRef.current);
       setRoute(r);
       const L = LRef.current;
       const layer = routeLayerRef.current;
@@ -526,14 +589,14 @@ export function MapView({
     <>
       <div
         id="ft-map"
-        className="absolute inset-0"
+        className={"absolute inset-0" + (demoStrip ? " ft-demo-strip" : "")}
         role="region"
         aria-label={t("map.regionLabel")}
       />
 
       {/* HOME risk banner — the at-a-glance answer */}
       {!member ? (
-        <div className="absolute inset-x-0 top-0 z-[1300] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-brand-700 px-3 py-2 text-center text-sm text-white">
+        <div className={"absolute inset-x-0 z-[1300] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-brand-700 px-3 py-2 text-center text-sm text-white " + (demoStrip ? "top-8" : "top-0")}>
           <span>{t("map.guest.banner")}</span>
           <Link
             href="/login"
@@ -546,7 +609,7 @@ export function MapView({
         <div
           role="status"
           aria-live="polite"
-          className="absolute inset-x-0 top-0 z-[1300] flex flex-wrap items-center justify-center gap-x-2 px-3 py-2 text-center shadow-md"
+          className={"absolute inset-x-0 z-[1300] flex flex-wrap items-center justify-center gap-x-2 px-3 py-2 text-center shadow-md " + (demoStrip ? "top-8" : "top-0")}
           style={{
             // "No order" is slate, not green: Level 1 is green, and the two must not blur.
             background:
@@ -570,7 +633,7 @@ export function MapView({
           ) : null}
         </div>
       ) : (
-        <div className="absolute inset-x-0 top-0 z-[1300] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-brand-700 px-3 py-2 text-center text-sm text-white">
+        <div className={"absolute inset-x-0 z-[1300] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-brand-700 px-3 py-2 text-center text-sm text-white " + (demoStrip ? "top-8" : "top-0")}>
           <span>{t.rich("map.welcome", { b: (chunks) => <b>{chunks}</b> })}</span>
           <button
             onClick={startSetHome}
@@ -581,25 +644,42 @@ export function MapView({
         </div>
       )}
 
-      {notice || demoReset ? (
+      {/* Demo sites: a thin neutral strip above the alert banner says what the
+          map shows, with the switch between live data and the made-up fire. */}
+      {demoStrip ? (
         <div
           role="note"
-          className="absolute left-1/2 top-12 z-[1250] max-w-[calc(100vw-24px)] -translate-x-1/2 rounded-full bg-gray-900/90 px-3 py-1 text-center text-xs font-medium text-white shadow sm:top-14"
+          className="absolute inset-x-0 top-0 z-[1350] flex h-8 items-center gap-2 bg-gray-900 px-3 text-xs text-white"
         >
-          {[notice ? t("map.demoNotice", { notice }) : t("map.demoLabel"), demoReset]
-            .filter(Boolean)
-            .join(" · ")}
+          <span className="min-w-0 flex-1 truncate">
+            {[
+              view === "simulated" ? (notice ?? t("map.demo.simulated")) : t("map.demo.live"),
+              demoReset,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          {canSimulate ? (
+            <button
+              type="button"
+              aria-pressed={view === "simulated"}
+              onClick={() => switchView(view === "simulated" ? "live" : "simulated")}
+              className="shrink-0 rounded-full border border-white/70 px-2.5 py-0.5 font-semibold hover:bg-white hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              {view === "simulated" ? t("map.demo.backToLive") : t("map.demo.simulate")}
+            </button>
+          ) : null}
         </div>
       ) : null}
 
       {placing ? (
-        <div className="absolute left-1/2 top-16 z-[1200] -translate-x-1/2 rounded-full bg-brand-600 px-4 py-1.5 text-sm text-white shadow">
+        <div className={"absolute left-1/2 z-[1200] -translate-x-1/2 rounded-full bg-brand-600 px-4 py-1.5 text-sm text-white shadow " + (demoStrip ? "top-24" : "top-16")}>
           {t("map.placing")}
         </div>
       ) : null}
 
       {panelOpen ? (
-      <aside className="absolute right-3 top-14 z-[1100] flex max-h-[calc(100vh-72px)] w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-auto rounded-2xl bg-white/97 p-4 shadow-2xl">
+      <aside className={"absolute right-3 z-[1100] flex w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-auto rounded-2xl bg-white/97 p-4 shadow-2xl " + (demoStrip ? "top-[88px] max-h-[calc(100vh-104px)]" : "top-14 max-h-[calc(100vh-72px)]")}>
         <button
           onClick={() => setPanelOpen(false)}
           aria-label={t("map.hidePanel")}
@@ -1117,7 +1197,7 @@ export function MapView({
       {!panelOpen ? (
         <button
           onClick={() => setPanelOpen(true)}
-          className="absolute right-3 top-14 z-[1100] rounded-full bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white shadow-lg hover:bg-brand-700"
+          className={"absolute right-3 z-[1100] rounded-full bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white shadow-lg hover:bg-brand-700 " + (demoStrip ? "top-[88px]" : "top-14")}
         >
           {t("map.details")}
         </button>

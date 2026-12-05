@@ -26,6 +26,8 @@ export type MapLayer = {
 export type MapLayers = {
   tiles: { url: string; attribution: string };
   layers: MapLayer[];
+  /** Demo sites only: offer the Simulate button (a made-up fire). */
+  simulate?: boolean;
 };
 
 /** The ids of the layers the backend registers (backend/app/adapters/sane/maps.py). */

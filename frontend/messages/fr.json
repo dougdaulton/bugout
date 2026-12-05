@@ -395,7 +395,6 @@
       },
       "welcome": "👋 Bienvenue dans <b>Bugout</b> : indiquez votre domicile pour savoir s’il est menacé.",
       "setHome": "Indiquer le domicile →",
-      "demoNotice": "DÉMO · {notice}",
       "placing": "Touchez la carte pour placer le nouveau repère…",
       "hidePanel": "Masquer le panneau",
       "disclaimer": "Aide à la planification, <b>pas</b> une alerte officielle. Pour votre sécurité, fiez-vous à Alert Spokane / CodeRed et Watch Duty.",
@@ -495,7 +494,6 @@
         "delete": "échec de la suppression : {message}",
         "route": "échec de la vérification de l’itinéraire : {message}"
       },
-      "demoLabel": "DÉMO",
       "demoReset": "Les données sont réinitialisées {every}",
       "guest": {
         "banner": "👀 Vous consultez la carte en direct en tant qu’invité. Connectez-vous pour ajouter votre domicile et savoir s’il est menacé.",
@@ -503,6 +501,14 @@
         "signIn": "Se connecter ou créer un compte",
         "placesIntro": "Connectez-vous ou créez un compte pour enregistrer votre domicile, vos points de ralliement et vos proches, voir dans quelle zone d’évacuation se trouve chacun et vérifier si votre itinéraire de sortie est sûr.",
         "notMember": "Ce compte ne figure pas encore sur la liste d’invitations de ce Bugout. Demandez une invitation à son propriétaire pour enregistrer vos propres lieux."
+      },
+      "demo": {
+        "live": "Site de démonstration : données en direct",
+        "simulated": "Démo : incendie simulé, pas une alerte réelle",
+        "simulate": "Simuler un incendie",
+        "backToLive": "Revenir aux données en direct",
+        "placeTitle": "{place}, où commence l’incendie simulé",
+        "placePopup": "L’incendie simulé est placé autour d’ici. Indiquez votre domicile pour le placer autour du vôtre."
       }
     },
     "signIn": {

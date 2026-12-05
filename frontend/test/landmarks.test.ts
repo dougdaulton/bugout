@@ -13,7 +13,7 @@ describe("landmarkStatuses", () => {
         })
     );
     vi.stubGlobal("fetch", hang);
-    await expect(landmarkStatuses(20)).rejects.toBeDefined();
+    await expect(landmarkStatuses("live", 20)).rejects.toBeDefined();
     expect(hang).toHaveBeenCalledOnce();
   });
 
@@ -21,5 +21,19 @@ describe("landmarkStatuses", () => {
     const body = { statuses: {}, home: { has: false } };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })));
     await expect(landmarkStatuses()).resolves.toEqual(body);
+  });
+});
+
+describe("the Simulate view", () => {
+  it("asks for the simulated layers only when the view is simulated", async () => {
+    const body = { statuses: {}, home: { has: false } };
+    const fetch = vi.fn().mockImplementation(
+      async () => new Response(JSON.stringify(body), { status: 200 })
+    );
+    vi.stubGlobal("fetch", fetch);
+    await landmarkStatuses("simulated");
+    await landmarkStatuses();
+    expect(fetch.mock.calls[0][0]).toBe("/api/v1/landmarks/status?view=simulated");
+    expect(fetch.mock.calls[1][0]).toBe("/api/v1/landmarks/status");
   });
 });

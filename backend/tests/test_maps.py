@@ -6,6 +6,7 @@ No test touches the network: live feeds go through an httpx mock transport.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 import sys
 from collections.abc import Iterator
@@ -223,7 +224,10 @@ async def test_a_route_with_both_ends_in_one_spot_is_a_point_check():
 
 
 async def test_layers_view_has_styles_and_legends_but_no_feed_urls():
-    register_layers(bugout_layers(scenario=True))
+    fixed = (RAW_EVAC, PERIMETERS, LOCATIONS)
+    live = bugout_layers()
+    pairs = zip(live, fixed, strict=True)
+    register_layers([dataclasses.replace(lyr, source=InlineSource(fc)) for lyr, fc in pairs])
     await get_layer_data(EVAC_ZONES)
     view = layers_view()
     assert view["tiles"]["url"].startswith("https://") and view["tiles"]["attribution"]

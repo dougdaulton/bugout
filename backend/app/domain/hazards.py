@@ -57,6 +57,7 @@ class MapDataService:
             errors=errors,
             notice=getattr(self.hazards, "notice", None),
             notice_key=getattr(self.hazards, "notice_key", None),
+            simulation=getattr(self.hazards, "simulation", None),
         )
 
 

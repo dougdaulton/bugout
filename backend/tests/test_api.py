@@ -226,7 +226,7 @@ async def test_signed_out_visitors_browse_the_public_map(demo_app):
         # Public data only: the layers and alerts, nothing about a group or a person.
         md = (await c.get("/api/v1/map-data")).json()
         layers = {"evacZones", "firePerimeters", "fireLocations"}
-        assert set(md) == layers | {"fetchedAt", "errors", "notice"}
+        assert set(md) == layers | {"fetchedAt", "errors", "notice", "simulation"}
         assert md["evacZones"]["features"][0]["properties"]["__level"] == 3
         al = (await c.get("/api/v1/alerts", params={"lat": 47.6, "lng": -117.4})).json()
         assert set(al) == {"geojson", "alerts"}
@@ -288,8 +288,8 @@ async def test_zones_and_map_layers_come_from_the_api(demo_app):
         assert set(evac["style"]["colorMap"]) == {"1", "2", "3"}
 
 
-async def test_demo_fire_runs_through_the_maps_plugin(configure, database_url):
-    # No hazard override: the container's own maps adapter serves the made-up fire.
+async def test_demo_fire_runs_through_the_apps_own_wiring(configure, database_url):
+    # No hazard override: the container's own wiring serves the Simulate view.
     await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
     load_demo_seeders()
     app = create_app(
@@ -303,10 +303,10 @@ async def test_demo_fire_runs_through_the_maps_plugin(configure, database_url):
     try:
         async with client(app) as c:
             await demo_login(c)
-            md = (await c.get("/api/v1/map-data")).json()
-            assert md["errors"] == [] and "Not real" in md["notice"]
+            md = (await c.get("/api/v1/map-data?view=simulated")).json()
+            assert md["errors"] == [] and "not a live alert" in md["notice"]
             assert md["evacZones"]["features"][0]["properties"]["__level"] in (1, 2, 3)
-            status = (await c.get("/api/v1/landmarks/status")).json()
+            status = (await c.get("/api/v1/landmarks/status?view=simulated")).json()
             assert status["home"]["status"] == "l2"
 
             spokane = [
@@ -314,13 +314,14 @@ async def test_demo_fire_runs_through_the_maps_plugin(configure, database_url):
             ]
             lms = {lm["name"]: lm["id"] for lm in spokane}
             body = {"fromId": lms["Home"], "toId": lms["Family rally point"]}
-            rd = (await c.post("/api/v1/route-danger", json=body)).json()
+            rd = (await c.post("/api/v1/route-danger?view=simulated", json=body)).json()
             # Leaving home means leaving its Level 2 zone; the route check says so.
             assert rd["missingLayers"] == [] and rd["worst"] in ("l2", "l3")
             assert rd["activeEvacZones"]
 
+            # The simulation never touches the live layers' feeds.
             layers = (await c.get("/api/v1/map-layers")).json()["layers"]
-            assert all(layer["fetchedAt"] for layer in layers)
+            assert not any(layer["fetchedAt"] for layer in layers)
     finally:
         await app.state.container.close()
 

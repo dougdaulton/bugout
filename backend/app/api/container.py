@@ -21,7 +21,6 @@ from ..adapters.standalone.feeds import (
 )
 from ..config import Settings
 from ..domain.access import AccessPolicy
-from ..domain.demo import DEMO_SCENARIO_NOTICE, DEMO_SCENARIO_NOTICE_KEY
 from ..domain.hazards import FeedRouteCheck
 from ..domain.ports import AlertFeed, Geocoder, HazardFeed, RouteCheck, Router
 
@@ -72,16 +71,10 @@ class Container:
         db = overrides.get("db")
         if not isinstance(db, Database):
             db = Database(settings.database_url)
-        # The fire and evac layers live on Sane's maps plugin: live feeds, or the
-        # demo's made-up fire served through the same plugin.
-        scenario = settings.demo and settings.demo_scenario
-        register_layers(
-            bugout_layers(scenario=scenario, refresh_seconds=settings.feed_cache_seconds)
-        )
-        maps = MapsHazardFeed(
-            notice=DEMO_SCENARIO_NOTICE if scenario else None,
-            notice_key=DEMO_SCENARIO_NOTICE_KEY if scenario else None,
-        )
+        # The fire and evac layers live on Sane's maps plugin, on the live feeds.
+        # A demo's Simulate view is placed per visitor (``simulates``, deps).
+        register_layers(bugout_layers(refresh_seconds=settings.feed_cache_seconds))
+        maps = MapsHazardFeed()
         parts: dict[str, object] = dict(
             settings=settings,
             db=db,
@@ -103,6 +96,11 @@ class Container:
             # A swapped-in feed (tests) is checked with the domain's own geometry.
             parts["route_check"] = FeedRouteCheck(overrides["hazards"])  # type: ignore[arg-type]
         return cls(**parts)  # type: ignore[arg-type]
+
+    @property
+    def simulates(self) -> bool:
+        """Whether this site offers the Simulate view: demo sites only, unless DEMO_SCENARIO=0."""
+        return self.settings.demo and self.settings.demo_scenario
 
     async def group_id(self) -> str:
         """The id of Bugout's group in ``sane.tenants``.
