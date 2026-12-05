@@ -1,6 +1,7 @@
 # FILE: bugout-constitution.md
 # STATUS: POINTER (canonical charter lives under .specify/)
 # CHANGELOG:
+#   0.5 (2026-12-05) -- Pointer text cites derived_from v3.0.0 (it still said v2.5.0).
 #   0.4 (2026-07-19) -- Canon re-derivation to v3.0.0 (fleet re-derive wave, tortu-brain/25):
 #       structural renumber to the § scheme acknowledged; obligations unchanged; former
 #       P-refs resolve via the concordance.
@@ -18,4 +19,4 @@ The authoritative Bugout charter constitution lives at **`.specify/memory/consti
 (where the spec-kit `/speckit.constitution` workflow reads and writes it).
 
 The machine-actionable variables remain in this folder at
-**`charter/bugout-definition.yaml`** (the Authority Clause source; `derived_from: v2.5.0`).
+**`charter/bugout-definition.yaml`** (the Authority Clause source; `derived_from: v3.0.0`).
