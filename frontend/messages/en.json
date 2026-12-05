@@ -505,7 +505,20 @@
         "backToLive": "Back to live data",
         "placeTitle": "{place}: the simulated fire is placed around here",
         "placePopup": "The simulated fire is placed around here. Set your home to place it around yours.",
-        "terrainCredit": "Terrain for the simulated fire: USGS 3DEP, SRTM and GMTED2010 via AWS Terrain Tiles"
+        "terrainCredit": "Terrain for the simulated fire: USGS 3DEP, SRTM and GMTED2010 via AWS Terrain Tiles",
+        "replay": "Replay Aug 2026",
+        "replayed": "Demo: replay of the August 2026 fire using historical data, not a live alert",
+        "replayStep": {
+          "reported": "Fire reported",
+          "mapped": "{acres, number} acres mapped",
+          "contained": "Contained"
+        },
+        "replayClock": "Replay clock, Pacific time: {time}",
+        "pause": "Pause the replay",
+        "play": "Play the replay",
+        "restart": "Restart the replay",
+        "skip": "Skip to the next step",
+        "nifcCredit": "Old Trails Fire perimeters: NIFC WFIGS (2026-WANES-001845); level rings drawn by Bugout"
       }
     },
     "signIn": {

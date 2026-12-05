@@ -16,6 +16,9 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "bugout.demo.replay_notice"
+msgstr "Demostración: repetición del incendio de agosto de 2026 con datos históricos, no es una alerta real"
+
 msgid "bugout.demo.scenario_notice"
 msgstr "Demostración: incendio simulado, no es una alerta real"
 

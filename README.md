@@ -19,7 +19,9 @@ Built on [Sane](https://sane.build) ([source](https://github.com/tortu-ai/sane))
 seeded with fictional people and places, and it resets itself every 6 hours.
 The map opens on live data; **Simulate a fire** (top right) swaps in a made-up
 "Demo Ridge Fire" placed around your home, spread by the wind and the lie of
-the land, so you can see the zones and the route check at work.
+the land, so you can see the zones and the route check at work. **Replay Aug 2026**
+replays the real Old Trails Fire from NIFC's mapped perimeters on a sped-up
+clock, with Bugout's own level rings around it.
 
 Or run the same demo yourself in one command (Docker, no accounts or keys):
 

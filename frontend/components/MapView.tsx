@@ -29,6 +29,7 @@ import { LAYER_ID, findLayer, type MapLayers } from "@/lib/maps/layers";
 import { circleOptions, pathOptions } from "@/lib/maps/style";
 import { ACTION_BY_HAZARD, HAZARDS } from "@/lib/hazards/hazards";
 import { browserTimeZone } from "@/lib/i18n/format";
+import { advance, replayClock, REPLAY_TICK_MS, REPLAY_TIME_ZONE } from "@/lib/replay";
 import { isMember, type Viewer } from "@/lib/viewer";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -39,9 +40,16 @@ type MapData = {
   firePerimeters: FC;
   fireLocations: FC;
   simulation: MapDataBody["simulation"];
+  replay: MapDataBody["replay"];
 };
 
 const EMPTY_FC: FC = { type: "FeatureCollection", features: [] };
+
+// The demo strip's buttons: a pill for the views, a round one for the replay's controls.
+const STRIP_BUTTON =
+  "shrink-0 rounded-full border border-white/70 px-2.5 py-0.5 font-semibold hover:bg-white hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+const REPLAY_BUTTON =
+  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/70 text-[11px] leading-none hover:bg-white hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
 // Popups are HTML strings, and landmark and zone names come from people and feeds.
 function esc(text: unknown): string {
@@ -124,11 +132,16 @@ export function MapView({
 
   const [landmarks, setLandmarks] = useState<Landmark[]>(initialLandmarks);
   // Demo sites: the live layers first; Simulate swaps in a made-up fire placed
-  // around the visitor's home (or a fixed public place). The ref is what the
-  // timers read, so a refresh never brings the other view back.
+  // around the visitor's home (or a fixed public place), and Replay steps
+  // through the real August 2026 fire. The refs are what the timers read, so a
+  // refresh never brings the other view (or another step) back.
   const canSimulate = mapLayers.simulate === true;
   const [view, setView] = useState<LayerView>("live");
   const viewRef = useRef<LayerView>("live");
+  // The Replay view: the step on the map, and how far the clock has run toward the next.
+  const stepRef = useRef(0);
+  const [replayAt, setReplayAt] = useState({ step: 0, progress: 0 });
+  const [replayPlaying, setReplayPlaying] = useState(false);
   const loadSeqRef = useRef(0);
   const fitNextRef = useRef(false);
   // The thin demo strip above the alert banner pushes the rest down.
@@ -247,7 +260,7 @@ export function MapView({
     const asked = viewRef.current;
     setLoadingData(true);
     try {
-      const json = await mapData(asked);
+      const json = await mapData(asked, stepRef.current);
       // A later load (the view was switched meanwhile) wins.
       if (seq !== loadSeqRef.current) return;
       setData({
@@ -255,10 +268,19 @@ export function MapView({
         firePerimeters: json.firePerimeters ?? EMPTY_FC,
         fireLocations: json.fireLocations ?? EMPTY_FC,
         simulation: json.simulation ?? null,
+        replay: json.replay ?? null,
       });
       if (fitNextRef.current && asked === "simulated") {
         fitNextRef.current = false;
         fitToFire(json.evacZones ?? EMPTY_FC);
+      }
+      if (fitNextRef.current && asked === "replay") {
+        // The first step has no rings yet: centre on where the fire started.
+        fitNextRef.current = false;
+        const start = json.fireLocations?.features?.[0]?.geometry as any;
+        if (start?.type === "Point" && mapRef.current) {
+          mapRef.current.setView([start.coordinates[1], start.coordinates[0]], 12);
+        }
       }
       setErrors((json.errors ?? []).map(layerError));
       setNotice(json.notice ?? null);
@@ -281,7 +303,7 @@ export function MapView({
     if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
   }
 
-  /** Switch between the live layers and the simulated fire. */
+  /** Switch between the live layers, the simulated fire and the replay. */
   function switchView(next: LayerView) {
     if (next === viewRef.current) return;
     viewRef.current = next;
@@ -289,8 +311,58 @@ export function MapView({
     // A route checked against the other view no longer applies.
     setRoute(null);
     routeLayerRef.current?.clearLayers();
-    fitNextRef.current = next === "simulated";
+    fitNextRef.current = next !== "live";
+    // The replay starts from the report of the fire and plays.
+    stepRef.current = 0;
+    setReplayAt({ step: 0, progress: 0 });
+    setReplayPlaying(next === "replay");
     void loadData();
+  }
+
+  // ---- the replay's clock ----
+  const replaySteps = view === "replay" ? (data?.replay?.steps.length ?? 0) : 0;
+  useEffect(() => {
+    if (!replayPlaying || !replaySteps) return;
+    const id = setInterval(() => {
+      setReplayAt((at) => {
+        const next = advance(replaySteps, at.step, at.progress);
+        return { step: next.step, progress: next.progress };
+      });
+    }, REPLAY_TICK_MS);
+    return () => clearInterval(id);
+  }, [replayPlaying, replaySteps]);
+
+  // The last step stays on the map: the clock stops there.
+  useEffect(() => {
+    if (replayPlaying && replaySteps && replayAt.step >= replaySteps - 1) setReplayPlaying(false);
+  }, [replayPlaying, replaySteps, replayAt.step]);
+
+  // A new step: load its layers (and a route checked on the last one no longer applies).
+  useEffect(() => {
+    if (viewRef.current !== "replay" || replayAt.step === stepRef.current) return;
+    stepRef.current = replayAt.step;
+    setRoute(null);
+    routeLayerRef.current?.clearLayers();
+    void loadData();
+    // loadData reads the refs; it is the same function for the map's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replayAt.step]);
+
+  function toggleReplay() {
+    if (!replayPlaying && replaySteps && replayAt.step >= replaySteps - 1) {
+      restartReplay();
+      return;
+    }
+    setReplayPlaying((p) => !p);
+  }
+
+  function restartReplay() {
+    setReplayAt({ step: 0, progress: 0 });
+    setReplayPlaying(true);
+  }
+
+  function skipReplay() {
+    setReplayAt((at) => ({ step: Math.min(at.step + 1, Math.max(replaySteps - 1, 0)), progress: 0 }));
   }
 
   async function loadAlerts(lat: number, lng: number) {
@@ -310,7 +382,7 @@ export function MapView({
     // A guest has no places, so there is nothing to grade (and no session to ask with).
     if (!member) return;
     let alive = true;
-    landmarkStatuses(view)
+    landmarkStatuses(view, stepRef.current)
       .then((r) => {
         if (!alive) return;
         setGraded(r);
@@ -349,17 +421,37 @@ export function MapView({
     return { has: true, status: h.status, zone: h.zone };
   }, [landmarks, graded, gradeFailed]);
 
-  // ---- credit the elevation data when it shaped the simulated fire ----
+  // ---- credit the elevation data when it shaped the simulated fire, and NIFC
+  // for the replay's perimeters ----
   const terrainCredit = data?.simulation?.terrain ? t("map.demo.terrainCredit") : null;
+  const replayCredit = data?.replay ? t("map.demo.nifcCredit") : null;
   useEffect(() => {
     const control = mapRef.current?.attributionControl;
-    if (!control || !terrainCredit) return;
-    const credit = esc(terrainCredit);
-    control.addAttribution(credit);
+    const credits = [terrainCredit, replayCredit].filter((c): c is string => !!c).map(esc);
+    if (!control || !credits.length) return;
+    credits.forEach((c) => control.addAttribution(c));
     return () => {
-      control.removeAttribution(credit);
+      credits.forEach((c) => control.removeAttribution(c));
     };
-  }, [terrainCredit]);
+  }, [terrainCredit, replayCredit]);
+
+  // ---- the replay's header clock and the step's caption ----
+  const replay = view === "replay" ? (data?.replay ?? null) : null;
+  const replayTime = replay
+    ? format.dateTime(new Date(replayClock(replay.steps, replayAt.step, replayAt.progress)), {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: REPLAY_TIME_ZONE,
+      })
+    : "";
+  const shown = replay?.steps[replay.step];
+  const replayCaption = !shown
+    ? null
+    : shown.kind === "mapped"
+      ? t("map.demo.replayStep.mapped", { acres: shown.acres ?? 0 })
+      : t(`map.demo.replayStep.${shown.kind}`);
 
   // ---- draw fire + evac overlays ----
   useEffect(() => {
@@ -529,7 +621,7 @@ export function MapView({
     setRouteBusy(true);
     setRoute(null);
     try {
-      const r = await checkRouteDanger(routeFrom, routeTo, viewRef.current);
+      const r = await checkRouteDanger(routeFrom, routeTo, viewRef.current, stepRef.current);
       setRoute(r);
       const L = LRef.current;
       const layer = routeLayerRef.current;
@@ -663,24 +755,77 @@ export function MapView({
           role="note"
           className="absolute inset-x-0 top-0 z-[1350] flex h-8 items-center gap-2 bg-gray-900 px-3 text-xs text-white"
         >
-          <span className="min-w-0 flex-1 truncate">
-            {[
-              view === "simulated" ? (notice ?? t("map.demo.simulated")) : t("map.demo.live"),
-              demoReset,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-          {canSimulate ? (
-            <button
-              type="button"
-              aria-pressed={view === "simulated"}
-              onClick={() => switchView(view === "simulated" ? "live" : "simulated")}
-              className="shrink-0 rounded-full border border-white/70 px-2.5 py-0.5 font-semibold hover:bg-white hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              {view === "simulated" ? t("map.demo.backToLive") : t("map.demo.simulate")}
-            </button>
-          ) : null}
+          {replay ? (
+            <>
+              <span className="min-w-0 flex-1 truncate" title={notice ?? t("map.demo.replayed")}>
+                {notice ?? t("map.demo.replayed")}
+                {replayCaption ? <span className="hidden sm:inline"> · {replayCaption}</span> : null}
+              </span>
+              <span
+                aria-label={t("map.demo.replayClock", { time: replayTime })}
+                className="shrink-0 font-mono tabular-nums"
+              >
+                {replayTime}
+              </span>
+              <button
+                type="button"
+                aria-label={replayPlaying ? t("map.demo.pause") : t("map.demo.play")}
+                title={replayPlaying ? t("map.demo.pause") : t("map.demo.play")}
+                onClick={toggleReplay}
+                className={REPLAY_BUTTON}
+              >
+                {replayPlaying ? "❚❚" : "▶"}
+              </button>
+              <button
+                type="button"
+                aria-label={t("map.demo.restart")}
+                title={t("map.demo.restart")}
+                onClick={restartReplay}
+                className={REPLAY_BUTTON}
+              >
+                ⟲
+              </button>
+              <button
+                type="button"
+                aria-label={t("map.demo.skip")}
+                title={t("map.demo.skip")}
+                onClick={skipReplay}
+                disabled={replayAt.step >= replay.steps.length - 1}
+                className={REPLAY_BUTTON + " disabled:opacity-40"}
+              >
+                ⏭
+              </button>
+              <button type="button" onClick={() => switchView("live")} className={STRIP_BUTTON}>
+                {t("map.demo.backToLive")}
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="min-w-0 flex-1 truncate">
+                {[
+                  view === "simulated" ? (notice ?? t("map.demo.simulated")) : t("map.demo.live"),
+                  demoReset,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              {canSimulate && view === "simulated" ? (
+                <button type="button" onClick={() => switchView("live")} className={STRIP_BUTTON}>
+                  {t("map.demo.backToLive")}
+                </button>
+              ) : null}
+              {canSimulate && view === "live" ? (
+                <>
+                  <button type="button" onClick={() => switchView("simulated")} className={STRIP_BUTTON}>
+                    {t("map.demo.simulate")}
+                  </button>
+                  <button type="button" onClick={() => switchView("replay")} className={STRIP_BUTTON}>
+                    {t("map.demo.replay")}
+                  </button>
+                </>
+              ) : null}
+            </>
+          )}
         </div>
       ) : null}
 

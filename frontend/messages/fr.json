@@ -509,7 +509,20 @@
         "backToLive": "Revenir aux données en direct",
         "placeTitle": "{place} : l’incendie simulé est placé ici",
         "placePopup": "L’incendie simulé est placé autour d’ici. Indiquez votre domicile pour le placer autour du vôtre.",
-        "terrainCredit": "Relief de l’incendie simulé : USGS 3DEP, SRTM et GMTED2010 via AWS Terrain Tiles"
+        "terrainCredit": "Relief de l’incendie simulé : USGS 3DEP, SRTM et GMTED2010 via AWS Terrain Tiles",
+        "replay": "Rejouer août 2026",
+        "replayed": "Démo : reconstitution de l'incendie d'août 2026 à partir de données historiques, pas une alerte réelle",
+        "replayStep": {
+          "reported": "Incendie signalé",
+          "mapped": "{acres, number} acres cartographiés",
+          "contained": "Maîtrisé"
+        },
+        "replayClock": "Horloge de la reconstitution, heure du Pacifique : {time}",
+        "pause": "Mettre la reconstitution en pause",
+        "play": "Lancer la reconstitution",
+        "restart": "Recommencer la reconstitution",
+        "skip": "Passer à l'étape suivante",
+        "nifcCredit": "Périmètres de l'incendie Old Trails : NIFC WFIGS (2026-WANES-001845) ; anneaux de niveau tracés par Bugout"
       }
     },
     "signIn": {

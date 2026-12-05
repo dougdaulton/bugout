@@ -186,3 +186,5 @@ class MapData:
     # The demo's Simulate view: where the made-up fire was placed (``anchor``,
     # [lng, lat]) and the fixed place's name when it isn't the visitor's home.
     simulation: dict[str, Any] | None = None
+    # The demo's Replay view: this step, the whole timeline, and the incident.
+    replay: dict[str, Any] | None = None

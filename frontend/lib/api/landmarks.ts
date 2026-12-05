@@ -64,9 +64,10 @@ export const STATUS_TIMEOUT_MS = 30_000;
 
 export function landmarkStatuses(
   view: LayerView = "live",
+  step = 0,
   timeoutMs = STATUS_TIMEOUT_MS
 ): Promise<LandmarkStatuses> {
-  return api<LandmarkStatuses>(`/api/v1/landmarks/status${viewQuery(view)}`, {
+  return api<LandmarkStatuses>(`/api/v1/landmarks/status${viewQuery(view, step)}`, {
     signal: AbortSignal.timeout(timeoutMs),
   });
 }
@@ -86,9 +87,10 @@ export type RouteDanger = {
 export function checkRouteDanger(
   fromId: string,
   toId: string,
-  view: LayerView = "live"
+  view: LayerView = "live",
+  step = 0
 ): Promise<RouteDanger> {
-  return api<RouteDanger>(`/api/v1/route-danger${viewQuery(view)}`, {
+  return api<RouteDanger>(`/api/v1/route-danger${viewQuery(view, step)}`, {
     method: "POST",
     body: { fromId, toId },
   });
