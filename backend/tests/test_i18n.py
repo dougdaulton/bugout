@@ -10,13 +10,12 @@ from babel.messages.pofile import read_po
 from sane_core.demo import seed_demo
 from sane_core.i18n import add_catalog, is_machine_translated, translate
 
-from app.adapters.sane.maps import MapsHazardFeed, bugout_layers, register_layers
 from app.api import create_app
 from app.api.app import LOCALES
 from app.domain.demo import DEMO_SCENARIO_NOTICE, DEMO_SCENARIO_NOTICE_KEY
 
 from .conftest import load_demo_seeders
-from .fakes import FakeAlerts, FakeGeocoder, FakeRouter
+from .fakes import FakeAlerts, FakeGeocoder, FakeHazards, FakeRouter
 from .test_api import client, demo_login, make_settings
 
 pytestmark = pytest.mark.anyio
@@ -56,13 +55,12 @@ def test_the_demo_notice_has_a_string():
 
 @pytest.fixture
 async def scenario_app(configure, database_url):
-    """The demo, with its made-up fire served through the maps plugin."""
+    """The demo, whose Simulate view serves the made-up fire."""
     await configure(DEMO="true", AUTH_MAGIC_LINK_ENABLED="false")
     load_demo_seeders()
-    register_layers(bugout_layers(scenario=True))
     app = create_app(
         make_settings(database_url, demo=True),
-        hazards=MapsHazardFeed(notice=DEMO_SCENARIO_NOTICE, notice_key=DEMO_SCENARIO_NOTICE_KEY),
+        hazards=FakeHazards(),
         alerts=FakeAlerts(),
         geocoder=FakeGeocoder(),
         router=FakeRouter(),
@@ -88,7 +86,8 @@ async def test_errors_and_the_demo_notice_follow_accept_language(scenario_app):
         r = await c.delete("/api/v1/landmarks/nope")
         assert r.json()["message"] == "Landmark not found"
 
-        es = (await c.get("/api/v1/map-data", headers={"Accept-Language": "es"})).json()
-        en = (await c.get("/api/v1/map-data")).json()
+        sim = "/api/v1/map-data?view=simulated"
+        es = (await c.get(sim, headers={"Accept-Language": "es"})).json()
+        en = (await c.get(sim)).json()
         assert en["notice"] == DEMO_SCENARIO_NOTICE
         assert es["notice"] and es["notice"] != en["notice"]

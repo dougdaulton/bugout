@@ -12,6 +12,11 @@ Who may call what:
 - **Members only:** the landmarks, ``/geocode`` and ``/route-danger`` (the
   last two call paid or rate-limited third-party services on a member's
   behalf). Signed out: 401 ``not_authenticated``.
+
+On a demo site, ``?view=simulated`` swaps the fire and evac layers for the
+made-up fire in ``/map-data``, ``/landmarks/status`` and ``/route-danger``,
+placed around the caller's own home (or a fixed public place). Elsewhere it is
+ignored.
 """
 
 from __future__ import annotations
@@ -109,17 +114,22 @@ async def zones() -> list[dict[str, Any]]:
 
 
 @router.get("/map-layers")
-async def map_layers() -> dict[str, Any]:
+async def map_layers(c: ContainerDep) -> dict[str, Any]:
     """Base map tiles and the fire and evac layers' styles and legends, from the maps plugin.
 
-    Public: fixed per deployment, no outside call.
+    Public: fixed per deployment, no outside call. ``simulate`` says whether
+    the screens offer the demo's Simulate button.
     """
-    return maps.layers_view()
+    return {**maps.layers_view(), "simulate": c.simulates}
 
 
 @router.get("/map-data")
 async def map_data(_: MapDataLimit, service: MapData) -> dict[str, Any]:
-    """The fire and evac layers. Public: the same for everyone, from the plugin's cache."""
+    """The fire and evac layers. Public: the same for everyone, from the plugin's cache.
+
+    On a demo site, ``?view=simulated`` serves the made-up fire instead, placed
+    around the signed-in caller's own home, or the fixed public place.
+    """
     snapshot = await service.snapshot()
     body = views.map_data_view(snapshot)
     if snapshot.notice_key:

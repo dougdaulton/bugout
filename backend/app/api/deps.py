@@ -12,17 +12,26 @@ from collections.abc import AsyncIterator
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import Depends, Request
-from sane_core.auth.deps import get_current_user
+from fastapi import Depends, HTTPException, Query, Request
+from sane_core.auth.deps import SESSION_COOKIE_NAME, get_current_user
 from sane_core.auth.models import User
+from sane_core.demo import DemoNotSeededError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..adapters.sql.members import SqlInviteRepository, SqlMemberRepository
 from ..adapters.sql.repositories import SqlLandmarkRepository
 from ..domain.access import AccessService, InviteService
-from ..domain.hazards import AlertService, GeocodeService, MapDataService, RouteDangerService
+from ..domain.hazards import (
+    AlertService,
+    FeedRouteCheck,
+    GeocodeService,
+    MapDataService,
+    RouteDangerService,
+)
 from ..domain.landmarks import LandmarkService
 from ..domain.models import Account, Principal, Scope
+from ..domain.ports import HazardFeed, RouteCheck
+from ..domain.simulation import SimulatedHazards, home_anchor
 from .container import Container
 
 
@@ -99,15 +108,66 @@ async def tenant_scope(c: ContainerDep, user: CurrentUser, group: GroupId) -> Sc
 TenantScope = Annotated[Scope, Depends(tenant_scope)]
 
 
-def landmark_service(c: ContainerDep, s: DbSession) -> LandmarkService:
-    return LandmarkService(SqlLandmarkRepository(s), c.hazards)
+SIMULATED_VIEW = "simulated"
+
+
+def wants_simulation(
+    c: ContainerDep, view: Annotated[str | None, Query(max_length=20)] = None
+) -> bool:
+    """``?view=simulated`` on a site that offers it; anywhere else the live layers."""
+    return view == SIMULATED_VIEW and c.simulates
+
+
+Simulated = Annotated[bool, Depends(wants_simulation)]
+
+
+async def _caller_home(c: Container, request: Request) -> tuple[float, float] | None:
+    """The signed-in caller's own first home, or None (signed out, no home, not seeded).
+
+    Read only for the Simulate view, which places the made-up fire around it.
+    """
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not token:
+        return None
+    home: tuple[float, float] | None = None
+    try:
+        group = await c.group_id()
+        async for s in c.db.session():
+            user = await get_current_user(s, token)
+            scope = Scope(user_id=user.id, tenant_id=group, persona_id=c.settings.bugout_persona_id)
+            home = home_anchor(await SqlLandmarkRepository(s).list_visible(scope), user.id)
+    except (HTTPException, DemoNotSeededError):
+        return None
+    return home
+
+
+async def hazard_feed(c: ContainerDep, request: Request, simulated: Simulated) -> HazardFeed:
+    """The live layers, or the demo's made-up fire placed around the caller's home."""
+    if not simulated:
+        return c.hazards
+    return SimulatedHazards(await _caller_home(c, request))
+
+
+Hazards = Annotated[HazardFeed, Depends(hazard_feed)]
+
+
+def route_checker(c: ContainerDep, hazards: Hazards, simulated: Simulated) -> RouteCheck:
+    return FeedRouteCheck(hazards) if simulated else c.route_check
+
+
+def landmark_service(s: DbSession, hazards: Hazards) -> LandmarkService:
+    return LandmarkService(SqlLandmarkRepository(s), hazards)
 
 
 Landmarks = Annotated[LandmarkService, Depends(landmark_service)]
 
 
-def route_danger_service(c: ContainerDep, landmarks: Landmarks) -> RouteDangerService:
-    return RouteDangerService(landmarks, c.router, c.route_check)
+def route_danger_service(
+    c: ContainerDep,
+    landmarks: Landmarks,
+    check: Annotated[RouteCheck, Depends(route_checker)],
+) -> RouteDangerService:
+    return RouteDangerService(landmarks, c.router, check)
 
 
 def invite_service(members: Members, invites: InviteRepo) -> InviteService:
@@ -118,8 +178,8 @@ RouteDanger = Annotated[RouteDangerService, Depends(route_danger_service)]
 Invites = Annotated[InviteService, Depends(invite_service)]
 
 
-def map_data_service(c: ContainerDep) -> MapDataService:
-    return MapDataService(c.hazards)
+def map_data_service(hazards: Hazards) -> MapDataService:
+    return MapDataService(hazards)
 
 
 def alert_service(c: ContainerDep) -> AlertService:

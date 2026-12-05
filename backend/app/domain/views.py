@@ -71,6 +71,7 @@ def map_data_view(d: MapData) -> dict[str, Any]:
         "fireLocations": d.fire_locations,
         "errors": d.errors,
         "notice": d.notice,
+        "simulation": d.simulation,
     }
 
 

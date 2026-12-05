@@ -20,8 +20,14 @@ test("signed-out visitors browse the map without an account", async ({ page }) =
   await page.getByRole("link", { name: "View the map without signing in" }).click();
   await expect(page).toHaveURL(/\/map$/);
   await expect(page.getByRole("region", { name: /Map of evacuation zones/ })).toBeVisible();
-  // The public layers load (the demo's made-up fire is labelled as such).
-  await expect(page.getByRole("note")).toContainText("DEMO", { timeout: 20_000 });
+  // A demo site opens on the live layers and offers its made-up fire, labelled as such.
+  await expect(page.getByRole("note")).toContainText("Demo site: live data", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Simulate a fire" }).click();
+  await expect(page.getByRole("note")).toContainText("simulated fire, not a live alert");
+  // No home to place it around: it is placed around the fixed public place.
+  await expect(page.locator('[title="Safeway, where the simulated fire starts"]')).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByText(/not an official alert/)).toBeVisible();
   // Where their own places would be, a prompt to sign in instead.
   await expect(page.getByRole("link", { name: "Sign in or create an account" })).toBeVisible();
@@ -42,10 +48,16 @@ test("signed-out visitors still can't open admin", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("demo admin sees the made-up fire put home at Level 2", async ({ page }) => {
+test("Simulate places the made-up fire around the demo admin's home", async ({ page }) => {
   await enterAsAdmin(page);
+  await expect(banner(page)).not.toContainText("Checking", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Simulate a fire" }).click();
   await expect(banner(page)).toContainText("LEVEL 2", { timeout: 20_000 });
-  await expect(page.getByRole("note")).toContainText("DEMO");
+  await expect(page.getByRole("note")).toContainText("simulated fire, not a live alert");
+  await expect(page.getByRole("button", { name: "Back to live data" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
   await page.screenshot({ path: "test-results/screenshots/map-level-2.png" });
 });
 

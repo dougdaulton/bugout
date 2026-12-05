@@ -80,7 +80,7 @@ for (const theme of THEMES) {
       await page.goto("/map");
       await expect(page.getByRole("region", { name: /Map of evacuation zones/ })).toBeVisible();
       await expect(page.getByRole("link", { name: "Sign in or create an account" })).toBeVisible();
-      await expect(page.getByRole("note")).toContainText("DEMO", { timeout: 20_000 });
+      await expect(page.getByRole("note")).toContainText("Demo", { timeout: 20_000 });
       await expectNoViolations(page, testInfo, `map-guest-${theme}`);
     });
 

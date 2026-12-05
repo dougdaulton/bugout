@@ -1,4 +1,5 @@
 import { api } from "./client";
+import { viewQuery, type LayerView } from "./hazards";
 
 export type LandmarkKind = "home" | "rally" | "person" | "place";
 
@@ -61,8 +62,11 @@ export type LandmarkStatuses = {
  */
 export const STATUS_TIMEOUT_MS = 30_000;
 
-export function landmarkStatuses(timeoutMs = STATUS_TIMEOUT_MS): Promise<LandmarkStatuses> {
-  return api<LandmarkStatuses>("/api/v1/landmarks/status", {
+export function landmarkStatuses(
+  view: LayerView = "live",
+  timeoutMs = STATUS_TIMEOUT_MS
+): Promise<LandmarkStatuses> {
+  return api<LandmarkStatuses>(`/api/v1/landmarks/status${viewQuery(view)}`, {
     signal: AbortSignal.timeout(timeoutMs),
   });
 }
@@ -81,9 +85,10 @@ export type RouteDanger = {
 
 export function checkRouteDanger(
   fromId: string,
-  toId: string
+  toId: string,
+  view: LayerView = "live"
 ): Promise<RouteDanger> {
-  return api<RouteDanger>("/api/v1/route-danger", {
+  return api<RouteDanger>(`/api/v1/route-danger${viewQuery(view)}`, {
     method: "POST",
     body: { fromId, toId },
   });

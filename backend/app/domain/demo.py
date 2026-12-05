@@ -6,9 +6,10 @@ centres. No real people, no real addresses.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
-from .models import LandmarkKind, Role
+from .models import LandmarkKind, LngLat, Role
 
 
 @dataclass(frozen=True)
@@ -120,17 +121,58 @@ DEMO_PENDING_INVITES: tuple[str, ...] = ("alex.rivera@example.com", "jordan.blak
 
 # ---- Simulated fire for the demo map ---------------------------------------
 # Real evacuation zones only exist while an order is active, so a demo with live
-# data is an empty map most of the year. Demo mode shows this made-up fire
-# instead, west of the demo admin's home. Every name says it is fictional.
+# data is an empty map most of the year. A demo site's Simulate button swaps in
+# this made-up fire: placed around the visitor's own home when they have one,
+# otherwise around a fixed public place. Every name says it is fictional.
 
-DEMO_SCENARIO_NOTICE = "Simulated fire for the demo. Not real: zones and fire are made up."
+DEMO_SCENARIO_NOTICE = "Demo: simulated fire, not a live alert"
 # Its string in app/locales, for the screens' other languages.
 DEMO_SCENARIO_NOTICE_KEY = "bugout.demo.scenario_notice"
 
+# The fixed public place the fire is placed around for a visitor without a home
+# (Doug's pick, 2026-12-04; its OpenStreetMap point).
+SIM_PLACE_NAME = "Safeway"
+SIM_PLACE: LngLat = (-117.4882, 47.7397)
 
-def _box(west: float, south: float, east: float, north: float) -> dict:
-    ring = [[west, south], [east, south], [east, north], [west, north], [west, south]]
-    return {"type": "Polygon", "coordinates": [ring]}
+FIRE_NAME = "Demo Ridge Fire"
+
+# The made-up fire, in km east and north of the place it is placed around: the
+# place sits in Level 2 (Set), the fire burns about 4 km west of it, Level 3
+# lies between, and Level 1 is downwind to the east.
+_ZONES_KM: tuple[tuple[str, str, tuple[float, float, float, float]], ...] = (
+    ("C", "03", (-5.62, -2.78, -1.12, 2.78)),
+    ("B", "02", (-1.12, -2.78, 1.12, 2.78)),
+    ("A", "01", (1.12, -3.34, 3.37, 2.78)),
+)
+_PERIMETER_KM: tuple[tuple[float, float], ...] = (
+    (-4.87, -1.11),
+    (-3.75, -1.67),
+    (-2.62, -0.89),
+    (-2.47, 0.89),
+    (-3.75, 1.67),
+    (-4.87, 0.56),
+)
+_ORIGIN_KM = (-3.75, 0.0)
+
+_KM_PER_DEG_LAT = 111.13
+_KM_PER_DEG_LNG_EQUATOR = 111.32
+
+
+def _offset(anchor: LngLat, east_km: float, north_km: float) -> list[float]:
+    """The point ``east_km`` and ``north_km`` from ``anchor``, as [lng, lat]."""
+    lng, lat = anchor
+    # Near the poles a degree of longitude shrinks to nothing; cap the stretch.
+    per_deg_lng = _KM_PER_DEG_LNG_EQUATOR * max(math.cos(math.radians(lat)), 0.17)
+    return [round(lng + east_km / per_deg_lng, 6), round(lat + north_km / _KM_PER_DEG_LAT, 6)]
+
+
+def _ring(anchor: LngLat, points: tuple[tuple[float, float], ...]) -> dict:
+    ring = [_offset(anchor, x, y) for x, y in points]
+    return {"type": "Polygon", "coordinates": [[*ring, ring[0]]]}
+
+
+def _box(anchor: LngLat, west: float, south: float, east: float, north: float) -> dict:
+    return _ring(anchor, ((west, south), (east, south), (east, north), (west, north)))
 
 
 def _zone(name: str, level: str, geometry: dict) -> dict:
@@ -142,27 +184,19 @@ def _zone(name: str, level: str, geometry: dict) -> dict:
     }
 
 
-def demo_scenario_layers() -> dict[str, dict]:
-    """Fresh copies each call: the feed annotates evac properties in place."""
+def simulated_fire(anchor: LngLat | None = None) -> dict[str, dict]:
+    """The made-up fire's three layers, placed around ``anchor`` (default: the fixed place).
+
+    Fresh copies each call: the feed annotates evac properties in place.
+    """
+    at = anchor or SIM_PLACE
+    label = f"{FIRE_NAME} (fictional)"
     return {
         "evacZones": {
             "type": "FeatureCollection",
             "features": [
-                _zone(
-                    "Demo Ridge Fire, Zone C (fictional)",
-                    "03",
-                    _box(-117.53, 47.655, -117.47, 47.705),
-                ),
-                _zone(
-                    "Demo Ridge Fire, Zone B (fictional)",
-                    "02",
-                    _box(-117.47, 47.655, -117.44, 47.705),
-                ),
-                _zone(
-                    "Demo Ridge Fire, Zone A (fictional)",
-                    "01",
-                    _box(-117.44, 47.650, -117.41, 47.705),
-                ),
+                _zone(f"{FIRE_NAME}, Zone {name} (fictional)", level, _box(at, *km))
+                for name, level, km in _ZONES_KM
             ],
         },
         "firePerimeters": {
@@ -170,21 +204,8 @@ def demo_scenario_layers() -> dict[str, dict]:
             "features": [
                 {
                     "type": "Feature",
-                    "geometry": {
-                        "type": "Polygon",
-                        "coordinates": [
-                            [
-                                [-117.52, 47.670],
-                                [-117.505, 47.665],
-                                [-117.49, 47.672],
-                                [-117.488, 47.688],
-                                [-117.505, 47.695],
-                                [-117.52, 47.685],
-                                [-117.52, 47.670],
-                            ]
-                        ],
-                    },
-                    "properties": {"poly_IncidentName": "Demo Ridge Fire (fictional)"},
+                    "geometry": _ring(at, _PERIMETER_KM),
+                    "properties": {"poly_IncidentName": label},
                 }
             ],
         },
@@ -193,8 +214,8 @@ def demo_scenario_layers() -> dict[str, dict]:
             "features": [
                 {
                     "type": "Feature",
-                    "geometry": {"type": "Point", "coordinates": [-117.505, 47.68]},
-                    "properties": {"IncidentName": "Demo Ridge Fire (fictional)"},
+                    "geometry": {"type": "Point", "coordinates": _offset(at, *_ORIGIN_KM)},
+                    "properties": {"IncidentName": label},
                 }
             ],
         },

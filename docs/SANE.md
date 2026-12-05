@@ -337,7 +337,8 @@ switch the plugin's own routes off, but Bugout's layers still need the package.
 
 `adapters/sane/maps.py` registers three layers at startup: `evac-zones` (the
 SREC ArcGIS layer), `fire-perimeters` and `fire-locations` (NIFC WFIGS, limited
-to the Spokane box), or, in the demo, the made-up fire as inline layers. The
+to the Spokane box). The demo's made-up fire is not one of them: it is placed
+per visitor (`domain/simulation.py`) and read only in the Simulate view. The
 plugin fetches each feed through sane-core's outbound URL guard, caches it per
 layer (`FEED_CACHE_SECONDS`, default 60), and keeps serving the last good copy
 when a fetch fails. `MapsHazardFeed` implements the domain's `HazardFeed` and
