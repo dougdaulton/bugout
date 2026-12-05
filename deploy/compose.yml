@@ -35,6 +35,7 @@ x-backend-env: &backend-env
   CONTACT_EMAIL:
   DEMO: ${DEMO:-0}
   DEMO_SCENARIO: ${DEMO_SCENARIO:-1}
+  DEMO_TERRAIN: ${DEMO_TERRAIN:-1}
   # Sane's demo reset (compose.demo.yml sets the second for the demo site only).
   DEMO_RESET_CRON:
   DEMO_ALLOW_PRODUCTION_RESET:

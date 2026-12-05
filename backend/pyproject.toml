@@ -20,6 +20,9 @@ dependencies = [
     "pydantic-settings>=2.4",
     "httpx>=0.27",
     "shapely>=2.0",
+    # The demo's simulated fire: elevation tiles (PNG) and the spread grid.
+    "numpy>=2.0",
+    "pillow>=11.0",
     "python-multipart>=0.0.9",
     # Sane's costs plugin, from the same release tag as sane-core. Pinned again
     # in [tool.sane.plugins]: the plugin host loads only pinned plugins.

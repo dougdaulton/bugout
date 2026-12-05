@@ -349,6 +349,18 @@ export function MapView({
     return { has: true, status: h.status, zone: h.zone };
   }, [landmarks, graded, gradeFailed]);
 
+  // ---- credit the elevation data when it shaped the simulated fire ----
+  const terrainCredit = data?.simulation?.terrain ? t("map.demo.terrainCredit") : null;
+  useEffect(() => {
+    const control = mapRef.current?.attributionControl;
+    if (!control || !terrainCredit) return;
+    const credit = esc(terrainCredit);
+    control.addAttribution(credit);
+    return () => {
+      control.removeAttribution(credit);
+    };
+  }, [terrainCredit]);
+
   // ---- draw fire + evac overlays ----
   useEffect(() => {
     const L = LRef.current;

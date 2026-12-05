@@ -18,8 +18,8 @@ Built on [Sane](https://sane.build) ([source](https://github.com/tortu-ai/sane))
 **Live demo: <https://demo.bugout.report>.** Press **Enter as Admin**. It's
 seeded with fictional people and places, and it resets itself every 6 hours.
 The map opens on live data; **Simulate a fire** (top right) swaps in a made-up
-"Demo Ridge Fire" placed around your home, so you can see the zones and the
-route check at work.
+"Demo Ridge Fire" placed around your home, spread by the wind and the lie of
+the land, so you can see the zones and the route check at work.
 
 Or run the same demo yourself in one command (Docker, no accounts or keys):
 

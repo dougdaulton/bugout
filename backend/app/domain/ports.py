@@ -93,6 +93,17 @@ class HazardFeed(Protocol):
     async def fire_locations(self) -> FeatureCollection: ...
 
 
+class ElevationSource(Protocol):
+    """Ground heights, for the demo's simulated fire (which runs faster uphill)."""
+
+    async def heights(self, lng: Any, lat: Any) -> Any:
+        """Heights in metres at each point of two same-shape arrays of lng and lat.
+
+        Raises when they can't be read; the fire then burns on flat ground.
+        """
+        ...
+
+
 class RouteCheck(Protocol):
     """Which hazard features a path crosses. Each method raises when its layer
     can't be read, so the caller never mistakes an outage for a clear path."""

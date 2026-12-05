@@ -14,7 +14,7 @@ export type MapData = {
    * The Simulate view only: where the made-up fire was placed ([lng, lat]),
    * and the fixed public place's name when it isn't the visitor's own home.
    */
-  simulation: { anchor: [number, number]; place: string | null } | null;
+  simulation: { anchor: [number, number]; place: string | null; terrain?: boolean } | null;
 };
 
 /**

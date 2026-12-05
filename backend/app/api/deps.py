@@ -145,7 +145,7 @@ async def hazard_feed(c: ContainerDep, request: Request, simulated: Simulated) -
     """The live layers, or the demo's made-up fire placed around the caller's home."""
     if not simulated:
         return c.hazards
-    return SimulatedHazards(await _caller_home(c, request))
+    return await SimulatedHazards.around(c.fire_sim, await _caller_home(c, request))
 
 
 Hazards = Annotated[HazardFeed, Depends(hazard_feed)]

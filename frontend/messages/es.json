@@ -507,8 +507,9 @@
         "simulated": "Demostración: incendio simulado, no es una alerta real",
         "simulate": "Simular un incendio",
         "backToLive": "Volver a los datos en vivo",
-        "placeTitle": "{place}, donde empieza el incendio simulado",
-        "placePopup": "El incendio simulado se sitúa alrededor de aquí. Marca tu casa para situarlo alrededor de la tuya."
+        "placeTitle": "{place}: el incendio simulado se sitúa aquí",
+        "placePopup": "El incendio simulado se sitúa alrededor de aquí. Marca tu casa para situarlo alrededor de la tuya.",
+        "terrainCredit": "Relieve del incendio simulado: USGS 3DEP, SRTM y GMTED2010 vía AWS Terrain Tiles"
       }
     },
     "signIn": {

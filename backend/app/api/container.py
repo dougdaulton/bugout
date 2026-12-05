@@ -19,8 +19,10 @@ from ..adapters.standalone.feeds import (
     NwsAlertFeed,
     OpenRouteServiceRouter,
 )
+from ..adapters.standalone.terrain import TerrainTiles
 from ..config import Settings
 from ..domain.access import AccessPolicy
+from ..domain.firesim import FireSimulator
 from ..domain.hazards import FeedRouteCheck
 from ..domain.ports import AlertFeed, Geocoder, HazardFeed, RouteCheck, Router
 
@@ -52,6 +54,8 @@ class Container:
     geocoder: Geocoder
     router: Router
     policy: AccessPolicy
+    # The demo's made-up fire, built per place and cached (the Simulate view).
+    fire_sim: FireSimulator = field(default_factory=FireSimulator)
     _group_id: str | None = field(default=None, init=False)
 
     @classmethod
@@ -90,6 +94,9 @@ class Container:
                 http, AppApiKey(db, OPENROUTESERVICE), settings.openrouteservice_url
             ),
             policy=access_policy(settings, sane_settings()),
+            fire_sim=FireSimulator(
+                TerrainTiles(http, settings.http_user_agent) if settings.demo_terrain else None
+            ),
         )
         parts.update(overrides)
         if "hazards" in overrides and "route_check" not in overrides:

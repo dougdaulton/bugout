@@ -51,14 +51,53 @@ the screens.
   strip above the alert banner says so, and its **Simulate a fire** button
   swaps in a made-up "Demo Ridge Fire" with Level 1, 2 and 3 zones, so the
   colors, banners and route check have something to show. The fire is placed
-  around the visitor's own first home: Level 3 between it and the fire to the
-  west, the home in Level 2, Level 1 to the east. Signed out, or with no home,
-  it is placed around a fixed public place (the Safeway on Indian Trail Road in
-  north Spokane). The strip then reads "Demo: simulated fire, not a live
-  alert", and the place statuses and route check use the same fire
-  (`?view=simulated` on `/map-data`, `/landmarks/status` and `/route-danger`).
-  Production ignores that view. Set `DEMO_SCENARIO=0` to hide the button.
-  Weather alerts stay live.
+  around the visitor's own first home, or, signed out or with no home, around a
+  fixed public place (the Safeway on Indian Trail Road in north Spokane). The
+  strip then reads "Demo: simulated fire, not a live alert", and the place
+  statuses and route check use the same fire (`?view=simulated` on
+  `/map-data`, `/landmarks/status` and `/route-danger`). Production ignores
+  that view. Set `DEMO_SCENARIO=0` to hide the button. Weather alerts stay live.
+- **How the made-up fire is shaped** (`backend/app/domain/firesim.py`): it
+  starts 4.5 km west-southwest of the place and spreads with a
+  west-southwest wind (Spokane's usual summer wind), fastest downwind and
+  faster uphill, over a 200 m grid of real ground heights. It burns until it
+  is 2.4 km from the place. The zones are rings that follow its edge: Level 3
+  out to 1.5 km from the fire, Level 2 to 3.6 km (the place sits here), Level
+  1 to 6 km. Each place's fire is built once (under a second) and kept in
+  memory. It is a picture for a demo, not a fire model to plan by.
+
+## Terrain data
+
+The made-up fire reads ground heights from the free
+[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium
+PNGs at zoom 12, about 25 m a pixel; no account or key), downloaded as needed
+and cached in memory. The map credits them while the simulated fire is shown.
+`DEMO_TERRAIN=0` skips the downloads, and the fire burns on flat ground; so it
+does when the tiles can't be read. The tiles' sources, as their
+[attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
+asks:
+
+- ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery
+  and funded under National Science Foundation awards 1043681, 1559691, and
+  1542736;
+- Australia terrain data © Commonwealth of Australia (Geoscience Australia)
+  2017;
+- Austria terrain data © offene Daten Österreichs – Digitales Geländemodell
+  (DGM) Österreich;
+- Canada terrain data contains information licensed under the Open Government
+  Licence – Canada;
+- Europe terrain data produced using Copernicus data and information funded by
+  the European Union - EU-DEM layers;
+- Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric
+  Administration
+- Mexico terrain data source: INEGI, Continental relief, 2016;
+- New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information
+  New Zealand and the New Zealand Government (All rights reserved);
+- Norway terrain data © Kartverket;
+- United Kingdom terrain data © Environment Agency copyright and/or database
+  right 2015. All rights reserved;
+- United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data
+  courtesy of the U.S. Geological Survey.
 
 ## demo.bugout.report
 
