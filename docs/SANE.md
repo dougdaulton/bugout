@@ -230,26 +230,12 @@ key per reading service. `SANE_PLUGINS_DISABLED=costs` switches it off. A bad
 declaration fails the plugin at startup (the app still boots), so
 `tests/test_costs.py` checks the real file. See [`Costs.md`](Costs.md).
 
-### Installing sane-core while tortu-ai/sane is private
+### Installing sane-core
 
-uv installs sane-core from the Sane repo at its release tag. The repo is
-private, so:
-
-- **CI** uses a read-only deploy key on tortu-ai/sane ("bugout CI
-  (read-only)"), stored here as the Actions secret `SANE_DEPLOY_KEY`, through
-  `.github/actions/sane-access`. Pull requests without repo secrets (forks,
-  Dependabot) can't install it.
-- **Image builds** fetch it over SSH: `docker build --ssh default` (compose
-  passes your ssh-agent), with a key that can read tortu-ai/sane.
-- **Local dev** needs git access to tortu-ai/sane, as for any private repo.
-
-When tortu-ai/sane goes public, delete the deploy key on sane, the
-SANE_DEPLOY_KEY secret on bugout, and this step: the `sane-access` action and
-its uses in `ci.yml`, `publish.yml` and the `sane-*.yml` workflows, and the SSH
-mount in `deploy/Dockerfile.backend`. The `[tool.uv.sources]` line keeps
-working as is. The `sane-*.yml` workflows are copies of Sane's shared CI
-(a private repo under another owner can't share reusable workflows with
-Bugout); each then becomes a one-line `uses: tortu-ai/sane/...` call.
+uv installs sane-core from the public tortu-ai/sane repo at its release tag
+(`[tool.uv.sources]`), over https with no credentials, in CI, image builds and
+local dev alike. The `sane-*.yml` workflows are still copies of Sane's shared
+CI; each can become a one-line `uses: tortu-ai/sane/...` call.
 
 All of Bugout's logic is in a Python backend (`backend/`) built the way a Sane
 plugin is built, so moving onto sane-core means swapping adapters, not
