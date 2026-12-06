@@ -5,10 +5,6 @@
 # only security updates). Security updates are separate and still open pull
 # requests when an advisory affects a dependency; they need "Dependabot
 # security updates" turned on in the repo's settings (Code security).
-#
-# While tortu-ai/sane is private, Dependabot's pull requests can't install
-# sane-core (no repo secrets), so their CI fails at that step; see
-# docs/SANE.md.
 version: 2
 updates:
   - package-ecosystem: "uv"

@@ -30,9 +30,6 @@ docker compose -f deploy/compose.yml -f deploy/compose.demo.yml up --build
 # open http://localhost:3000 and press "Enter as Admin"
 ```
 
-Building it, with Docker or for development, needs read access to the Sane
-repo, which is private until it goes public.
-
 ---
 
 ## How it's built
