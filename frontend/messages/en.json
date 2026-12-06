@@ -431,7 +431,7 @@
       "layers": {
         "title": "Layers",
         "fire": "Active fire",
-        "fireSource": "(NIFC / FIRMS)",
+        "fireSource": "(NIFC WFIGS)",
         "evac": "Evacuation zones",
         "evacSource": "(SREC, official)",
         "alerts": "NWS alerts",
@@ -477,7 +477,7 @@
         "age": "data as of {time} ({ago})",
         "ago": "{minutes, plural, =0 {just now} other {# min ago}}",
         "stale": " · stale",
-        "credits": "Zones: Spokane Regional Emergency Communications (official vector service). Fire: NIFC WFIGS.",
+        "credits": "Zones: Spokane Regional Emergency Communications (official vector service). Fire: NIFC WFIGS. Routes: openrouteservice by HeiGIT, on OpenStreetMap data. Alerts: National Weather Service. Address search: OpenStreetMap Nominatim.",
         "officialMap": "Official SREC map"
       },
       "details": "☰ Details",

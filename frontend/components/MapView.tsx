@@ -61,6 +61,16 @@ function esc(text: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
+// OpenStreetMap's licence (ODbL) asks for a link to its copyright page beside
+// the credit, so the plugin's plain-text credit gets one here.
+const OSM_CREDIT = "OpenStreetMap contributors";
+function tileAttribution(text: string): string {
+  return esc(text).replace(
+    OSM_CREDIT,
+    `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${OSM_CREDIT}</a>`
+  );
+}
+
 // Data older than this is flagged as stale next to its timestamp.
 const STALE_AFTER_MS = 15 * 60_000;
 
@@ -203,7 +213,7 @@ export function MapView({
       // Base map tiles as the maps plugin is configured (MAPS_TILE_URL).
       L.tileLayer(mapLayers.tiles.url, {
         maxZoom: 19,
-        attribution: esc(mapLayers.tiles.attribution),
+        attribution: tileAttribution(mapLayers.tiles.attribution),
       }).addTo(map);
       alertLayerRef.current = L.layerGroup().addTo(map);
       fireLayerRef.current = L.layerGroup().addTo(map);

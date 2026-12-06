@@ -218,4 +218,4 @@ charter/, .specify/       governance
 ```
 
 Costs: declared in `backend/pyproject.toml` for Sane's costs plugin; see [`docs/Costs.md`](docs/Costs.md). Built with AI coding agents; see [`docs/Built_With_AI.md`](docs/Built_With_AI.md).
-Licensed under [Apache-2.0](LICENSE).
+Licensed under [Apache-2.0](LICENSE). Credits for the open-source work and open data Bugout builds on: [`docs/PRIOR_ART.md`](docs/PRIOR_ART.md); licence texts in [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
