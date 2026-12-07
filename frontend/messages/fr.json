@@ -435,7 +435,7 @@
       "layers": {
         "title": "Calques",
         "fire": "Incendie en cours",
-        "fireSource": "(NIFC / FIRMS)",
+        "fireSource": "(NIFC WFIGS)",
         "evac": "Zones d’évacuation",
         "evacSource": "(SREC, officiel)",
         "alerts": "Alertes du NWS",
@@ -481,7 +481,7 @@
         "age": "données de {time} ({ago})",
         "ago": "{minutes, plural, =0 {à l’instant} other {il y a # min}}",
         "stale": " · périmées",
-        "credits": "Zones : Spokane Regional Emergency Communications (service vectoriel officiel). Incendies : NIFC WFIGS.",
+        "credits": "Zones : Spokane Regional Emergency Communications (service vectoriel officiel). Incendies : NIFC WFIGS. Itinéraires : openrouteservice de HeiGIT, sur les données OpenStreetMap. Alertes : Service météorologique national (NWS). Recherche d'adresses : OpenStreetMap Nominatim.",
         "officialMap": "Carte officielle du SREC"
       },
       "details": "☰ Détails",

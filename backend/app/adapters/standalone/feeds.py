@@ -127,15 +127,79 @@ class CachedAlertFeed:
 
 
 class NominatimGeocoder:
-    """OpenStreetMap Nominatim, biased (not bounded) to the area of interest."""
+    """OpenStreetMap Nominatim, biased (not bounded) to the area of interest.
+
+    Nominatim's usage policy (operations.osmfoundation.org/policies/nominatim)
+    allows at most one request a second and asks that results be cached. So
+    calls from this process are spaced ``min_interval`` seconds apart (others
+    wait their turn), and answers are kept for ``cache_ttl`` seconds per
+    query, at most ``max_entries`` queries (least recently used go first).
+    Failures aren't cached.
+    """
 
     URL = "https://nominatim.openstreetmap.org/search"
 
-    def __init__(self, client: httpx.AsyncClient, user_agent: str) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        user_agent: str,
+        *,
+        min_interval: float = 1.0,
+        cache_ttl: float = 24 * 3600.0,
+        max_entries: int = 256,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Any] = asyncio.sleep,
+    ) -> None:
         self.client = client
         self.user_agent = user_agent
+        self.min_interval = min_interval
+        self.cache_ttl = cache_ttl
+        self.max_entries = max_entries
+        self.clock = clock
+        self.sleep = sleep
+        self._cache: OrderedDict[str, tuple[float, list[GeoCandidate]]] = OrderedDict()
+        self._gate = asyncio.Lock()
+        self._last_call: float | None = None
+
+    @staticmethod
+    def _key(query: str) -> str:
+        return " ".join(query.split()).casefold()
+
+    def _cached(self, key: str) -> list[GeoCandidate] | None:
+        hit = self._cache.get(key)
+        if hit is None:
+            return None
+        expires_at, results = hit
+        if expires_at <= self.clock():
+            del self._cache[key]
+            return None
+        self._cache.move_to_end(key)
+        return list(results)
 
     async def search(self, query: str) -> list[GeoCandidate]:
+        key = self._key(query)
+        if (hit := self._cached(key)) is not None:
+            return hit
+        async with self._gate:
+            # Another request may have asked the same thing while this one waited.
+            if (hit := self._cached(key)) is not None:
+                return hit
+            if self._last_call is not None:
+                wait = self._last_call + self.min_interval - self.clock()
+                if wait > 0:
+                    await self.sleep(wait)
+            try:
+                results = await self._fetch(query)
+            finally:
+                self._last_call = self.clock()
+            if self.cache_ttl > 0:
+                self._cache[key] = (self.clock() + self.cache_ttl, results)
+                self._cache.move_to_end(key)
+                while len(self._cache) > self.max_entries:
+                    self._cache.popitem(last=False)
+        return list(results)
+
+    async def _fetch(self, query: str) -> list[GeoCandidate]:
         res = await self.client.get(
             self.URL,
             params={

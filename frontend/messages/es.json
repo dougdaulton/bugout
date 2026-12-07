@@ -435,7 +435,7 @@
       "layers": {
         "title": "Capas",
         "fire": "Incendio activo",
-        "fireSource": "(NIFC / FIRMS)",
+        "fireSource": "(NIFC WFIGS)",
         "evac": "Zonas de evacuación",
         "evacSource": "(SREC, oficial)",
         "alerts": "Alertas del NWS",
@@ -481,7 +481,7 @@
         "age": "datos de las {time} ({ago})",
         "ago": "{minutes, plural, =0 {ahora mismo} other {hace # min}}",
         "stale": " · desactualizados",
-        "credits": "Zonas: Spokane Regional Emergency Communications (servicio vectorial oficial). Incendios: NIFC WFIGS.",
+        "credits": "Zonas: Spokane Regional Emergency Communications (servicio vectorial oficial). Incendios: NIFC WFIGS. Rutas: openrouteservice de HeiGIT, con datos de OpenStreetMap. Alertas: Servicio Meteorológico Nacional (NWS). Búsqueda de direcciones: OpenStreetMap Nominatim.",
         "officialMap": "Mapa oficial de SREC"
       },
       "details": "☰ Detalles",
