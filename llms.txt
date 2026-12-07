@@ -7,7 +7,10 @@
 > Planning aid only — not an official alert tool.
 
 ## Docs
-- [README](README.md): overview, stack, and live-demo details
+- [README](README.md): overview, quickstart, stack and status
+- [docs/FEATURES.md](docs/FEATURES.md): every feature, by area
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): layout, running it, secrets, deploys
+- [docs/TESTING.md](docs/TESTING.md): CI checks and the geospatial eval
 - [Charter](charter/): project constitution and definition (canon-derived)
 - [.specify/](.specify/): GitHub Spec Kit governance (specs, plans, tasks)
 - [docs/SANE.md](docs/SANE.md): sane-core adaptation notes

@@ -1,7 +1,7 @@
 """Scores Bugout's geospatial domain logic against the labeled cases in cases.json.
 
     uv run python eval/run.py            # print the score table
-    uv run python eval/run.py --readme   # also write it into ../../../README.md
+    uv run python eval/run.py --docs     # also write it into docs/TESTING.md
 
 tests/test_eval.py runs the same cases and fails below 100%.
 """
@@ -17,7 +17,7 @@ from typing import Any
 from app.domain.geo import annotate_evac, normalize_level, path_danger, status_for_point
 
 HERE = Path(__file__).resolve().parent
-README = HERE.parents[2] / "README.md"
+DOCS = HERE.parents[1] / "docs" / "TESTING.md"
 START, END = "<!-- eval:start -->", "<!-- eval:end -->"
 
 
@@ -94,11 +94,11 @@ def main() -> int:
         if not r.ok:
             print(f"FAIL {r.id} {r.what}: expected {r.expected!r}, got {r.got!r}")
     print(table(results))
-    if "--readme" in sys.argv:
-        text = README.read_text()
+    if "--docs" in sys.argv:
+        text = DOCS.read_text()
         head, _, rest = text.partition(START)
         _, _, tail = rest.partition(END)
-        README.write_text(f"{head}{START}\n{table(results)}\n{END}{tail}")
+        DOCS.write_text(f"{head}{START}\n{table(results)}\n{END}{tail}")
     return 0 if all(r.ok for r in results) else 1
 
 
