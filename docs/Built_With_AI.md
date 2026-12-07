@@ -30,8 +30,8 @@ reported back:
 ## How I check it
 
 I don't take an agent's word that something works. Every pull request runs the
-checks in the [README](../README.md#is-it-right-how-its-checked): unit and API
-tests on SQLite and Postgres, a migration check, a scored geospatial eval with
+checks on the [testing page](TESTING.md): unit and API
+tests on Postgres, a migration check, a scored geospatial eval with
 labeled cases, browser smoke tests and Docker builds. The eval earned its place
 on day one: it caught free-text zone labels like "Ongoing" being read as
 Level 3, which was fixed before merge.
