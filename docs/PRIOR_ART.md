@@ -12,13 +12,13 @@ Last reviewed: December 2026, at 26.00.093.
 
 ## Built on Sane
 
-Bugout runs on [Sane](https://github.com/tortu-ai/sane) (Apache-2.0), which
+Bugout runs on [Sane](https://github.com/tortu-community/sane) (Apache-2.0), which
 gives it sign-in, sessions, users, groups, invites, encrypted service keys,
 rate limits, demo mode, the job worker and the error format. Two Sane plugins
 do real work here: **maps** fetches and caches the fire and zone layers and
 runs the route check's geometry, and **costs** serves the running costs in
 [`Costs.md`](Costs.md). Sane's own credits are in
-[its prior-art page](https://github.com/tortu-ai/sane/blob/main/docs/PRIOR_ART.md).
+[its prior-art page](https://github.com/tortu-community/sane/blob/main/docs/PRIOR_ART.md).
 
 ## Code copied in
 
