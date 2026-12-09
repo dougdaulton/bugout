@@ -2,7 +2,7 @@
 # Bugout API: Python 3.12 + FastAPI on sane-core, on :8000. Build context: backend.
 # Migrations are not run here: the compose "migrate" service runs them first.
 #
-# sane-core installs from the public tortu-ai/sane repo at its release tag, over
+# sane-core installs from the public tortu-community/sane repo at its release tag, over
 # https; uv needs git for that, so git is installed in the builder stage only.
 
 # --- Stage 1: dependencies (git only here, never in the runtime image)

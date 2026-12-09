@@ -7,7 +7,7 @@ at a glance which evacuation zone each one is in, color-graded by level, plus a
 driving-route "is the way out safe?" check.
 
 **Live app: <https://bugout.report>. Demo: <https://demo.bugout.report>.**
-Built on [Sane](https://sane.build) ([source](https://github.com/tortu-ai/sane)).
+Built on [Sane](https://sane.build) ([source](https://github.com/tortu-community/sane)).
 
 > **Planning aid only, not an official alert tool.** For life-safety, rely on
 > **Alert Spokane / CodeRed** and **Watch Duty**. Spokane's own evacuation map
@@ -103,7 +103,7 @@ Every pull request runs [CI](.github/workflows/ci.yml):
   Level 2 banner, the outage-reads-as-unknown banner, adding and deleting a
   place, and the sign-in link page.
 - **Images:** both Docker images build.
-- **Sane's shared gates** (copies of tortu-ai/sane's reusable workflows,
+- **Sane's shared gates** (copies of tortu-community/sane's reusable workflows,
   `.github/workflows/sane-*.yml`):
   - **Security:** gitleaks over the pull request's commits (`.gitleaks.toml`),
     Semgrep with the community rules plus Sane's XSS rules (`.semgrep/`),

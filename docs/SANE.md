@@ -232,10 +232,10 @@ declaration fails the plugin at startup (the app still boots), so
 
 ### Installing sane-core
 
-uv installs sane-core from the public tortu-ai/sane repo at its release tag
+uv installs sane-core from the public tortu-community/sane repo at its release tag
 (`[tool.uv.sources]`), over https with no credentials, in CI, image builds and
 local dev alike. The `sane-*.yml` workflows are still copies of Sane's shared
-CI; each can become a one-line `uses: tortu-ai/sane/...` call.
+CI; each can become a one-line `uses: tortu-community/sane/...` call.
 
 All of Bugout's logic is in a Python backend (`backend/`) built the way a Sane
 plugin is built, so moving onto sane-core means swapping adapters, not

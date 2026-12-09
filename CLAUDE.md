@@ -54,7 +54,7 @@ scripts/test.sh    # ruff, pytest (incl. alembic check + geospatial eval), tsc, 
 
 CI (`.github/workflows/ci.yml`) runs the same plus Docker builds and Sane's shared gates
 (security, licences, tenant isolation, accessibility; vendored as `sane-*.yml` because
-tortu-ai/sane is private); `.github/scripts/guard.py` fails CI if an app folder or its
+tortu-community/sane is private); `.github/scripts/guard.py` fails CI if an app folder or its
 tests go missing, or a committed `.env*` holds a value.
 See `README.md` for the secrets list.
 
